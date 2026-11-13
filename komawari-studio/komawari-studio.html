@@ -1,0 +1,763 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:">
+<title>コマ割りスタジオ</title>
+<style>
+:root{color-scheme:dark;--ink:#edf2f8;--soft:#a9b6cc;--bg:#101726;--panel:#182235;--line:#34425c;--accent:#96e4d4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 system-ui,sans-serif}
+header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}h1{font-size:24px;margin:0;letter-spacing:.04em}h1 small{font-size:11px;color:var(--accent);vertical-align:middle;margin-left:12px;letter-spacing:.15em}p{margin:4px 0;color:var(--soft)}button,input,select{font:inherit}button,input,select{color:var(--ink);border:1px solid var(--line);background:#222f45;border-radius:7px;padding:7px 10px}button{cursor:pointer}button:hover{border-color:var(--accent)}button:disabled{opacity:.4;cursor:default}button[aria-pressed=true],.primary{background:var(--accent);color:#102b29;border-color:var(--accent);font-weight:700}
+.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.toolbar{padding:12px 24px;background:var(--panel);border-bottom:1px solid var(--line)}.toolbar p{font-size:13px}main{display:grid;grid-template-columns:minmax(300px,1fr) 285px;align-items:start;gap:18px;padding:18px 24px}.board{display:grid;place-items:start center;background:#0b101a;border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}.paper{background:white;box-shadow:0 5px 24px #0009;width:min(100%,500px);display:block;touch-action:none;user-select:none}aside{display:grid;gap:12px}.card{background:var(--panel);border:1px solid var(--line);padding:14px;border-radius:10px}.card h2{font-size:15px;margin:0 0 9px}.card label{display:block;margin:9px 0}.card label input,.card label select{display:block;width:100%;margin-top:4px}.item{width:100%;text-align:left;margin:3px 0}.sub{padding-left:22px;font-size:13px}.dim{font-size:12px;color:var(--soft)}.warn{color:#ffb9b5}.paper .active{stroke:#007b74;stroke-width:5;stroke-dasharray:12 7;fill:none;pointer-events:none}.paper .handle{fill:#96e4d4;stroke:#075c56;stroke-width:3;cursor:grab}.paper .size-outline{stroke:#007b74;stroke-width:3;stroke-dasharray:7 6;fill:none;pointer-events:none}.paper .size-nw,.paper .size-se{cursor:nwse-resize}.paper .size-ne,.paper .size-sw{cursor:nesw-resize}.edit-mode{margin:10px 0 2px}.quick-edit{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.quick-edit h3{font-size:14px;margin:0}.quick-edit textarea{display:block;width:100%;margin-top:4px;min-height:56px;resize:vertical;background:#101726;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px;font:inherit}.quick-dialogue{border-left:2px solid var(--line);padding-left:8px;margin-top:12px}.paper[data-mode=insert],.paper[data-mode=insert] [data-kind]{cursor:crosshair}.paper [data-kind]{cursor:move}.paper[data-mode=poly],.paper[data-mode=bubble]{cursor:crosshair}.paper[data-mode=poly] [data-kind],.paper[data-mode=bubble] [data-kind]{cursor:crosshair}details{padding:0 24px 20px}summary{cursor:pointer;color:var(--accent)}@media(max-width:720px){main{grid-template-columns:1fr;padding:12px}.board{padding:12px}aside{grid-template-columns:1fr 1fr}header,.toolbar{padding:12px}}@media(max-width:450px){aside{grid-template-columns:1fr}}
+
+.jump{color:var(--accent);padding:7px;text-decoration:none}.jump:hover{text-decoration:underline}
+.prompt-studio{margin:0 24px 24px;padding:20px}.prompt-studio h2{font-size:21px;margin-bottom:6px}.prompt-studio h3{font-size:15px;margin:0 0 8px}.prompt-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.prompt-grid>div{min-width:0}.prompt-box{display:grid;gap:12px}.prompt-box>section,.ref-row,.scene-row{border:1px solid var(--line);border-radius:8px;padding:12px}.prompt-studio textarea,.prompt-studio input[type=text]{width:100%;display:block;margin:4px 0 8px;background:#101726;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit}.prompt-studio textarea{resize:vertical}.ref-head{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}.ref-head img{width:64px;height:56px;object-fit:contain;background:#0b101a;border-radius:5px}.ref-row,.scene-row{margin:8px 0}.dialogue{display:grid;grid-template-columns: minmax(95px,1fr) 2fr;gap:8px;align-items:start}.prompt-studio .stack{margin-top:8px}.prompt-studio output{display:block;color:var(--accent);margin-top:7px}#promptOut{min-height:440px}#guideTemplate{min-height:200px}@media(max-width:800px){.prompt-grid{grid-template-columns:1fr}.prompt-studio{margin:0 12px 12px;padding:12px}}
+
+#templatesDialog{width:min(820px,calc(100% - 24px));max-height:90vh;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px}
+#templatesDialog::backdrop{background:#050812cc}#templatesDialog h2{margin:0}
+.template-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.template-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:10px;margin:14px 0}
+.template-card{display:grid;place-items:center;gap:5px;text-align:center;padding:9px 5px}.template-card svg{width:76px;height:106px;background:white;border-radius:3px}.template-card small{opacity:.8}
+#templateReview{border-top:1px solid var(--line);padding-top:12px}.template-warning{color:#ffcf9b}
+/* Workspace: paper and writing share the desktop instead of a narrow inspector. */
+.workspace{grid-template-columns:minmax(0,1.16fr) minmax(360px,1fr);max-width:1680px;margin:auto;gap:16px}
+.workspace aside{min-width:0}.workspace .card{padding:18px}.workspace .board{padding:18px;align-self:start}
+.workspace .paper{width:100%;max-width:min(100%,var(--paper-limit,640px));height:auto}
+.workspace .quick-edit{border:0;margin:0 0 16px;padding:0}.workspace .quick-edit h3{font-size:16px;color:var(--accent)}
+.workspace .quick-edit textarea{min-height:100px;padding:10px;line-height:1.55}.workspace .quick-edit>label textarea{min-height:136px}
+.workspace .quick-dialogue{padding-left:12px;margin-top:14px}
+.geometry,.layers-card{padding:0}.geometry{border-top:1px solid var(--line);padding-top:10px}
+.geometry-body{padding-top:4px}.geometry summary,.layers-card summary{font-weight:700}
+#layers{max-height:300px;overflow:auto;margin-top:8px}
+.canvas-bar{margin:14px 0 7px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.canvas-bar form{margin:0}.canvas-bar label{display:flex;align-items:center;gap:5px}
+.canvas-bar input{width:88px}.canvas-bar .canvas-presets{margin-right:8px}
+.canvas-bar output{display:block;font-size:12px;color:var(--soft);margin-top:6px}
+@media(max-width:920px){.workspace{grid-template-columns:minmax(0,1fr) minmax(300px,1fr);gap:12px}}
+@media(max-width:720px){.workspace{grid-template-columns:minmax(0,1fr)}.workspace aside{grid-template-columns:minmax(0,1fr)}.workspace .paper{max-width:min(100%,560px)}}
+.keyword-box{border:1px solid var(--line);border-radius:8px;margin:12px 0 0;padding:10px;min-width:0}
+.keyword-box legend{font-weight:700;padding:0 5px}.keyword-box .keyword-row{display:flex;gap:8px;align-items:center;margin:5px 0}
+.keyword-box .keyword-choice{display:flex;align-items:flex-start;gap:7px;flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
+.keyword-box input[type=checkbox]{flex:none;width:16px;height:16px;accent-color:var(--accent)}
+.keyword-box .keyword-row button{flex:none;padding:4px 7px;font-size:12px}
+.keyword-box form{display:flex;gap:7px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.keyword-box form input[type=text]{flex:1;min-width:130px;margin:0;width:auto}.keyword-box output{margin-top:3px}
+.paper:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.nudge-box{margin:0 0 14px;padding:10px;border:1px solid var(--line);border-radius:8px}
+.nudge-box h3{margin:0 0 6px;font-size:14px}.nudge-box button{min-width:35px}.nudge-box output{display:block;margin-top:5px;color:var(--soft);font-size:12px;font-variant-numeric:tabular-nums}
+.page-bar{margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}.page-bar select{min-width:115px}
+</style>
+<header><div><h1>コマ割りスタジオ <small>LOCAL / v1.0</small></h1><p>漫画の下描きと画像生成の参照に使える、複数ページ対応のレイアウトエディター。</p></div><div class="row"><button id="load">JSONを開く</button><button id="save">全ページをJSON保存</button><button id="png">① このページのPNG</button><a class="jump" href="#promptStudio">② 参考画像・プロンプト ↓</a><input id="file" type="file" accept=".json,application/json" hidden></div></header>
+<div class="toolbar"><nav class="row page-bar" aria-label="ページ操作">
+<strong>ページ</strong><button id="prevPage" type="button" aria-label="前のページ">←</button><select id="pagePicker" aria-label="編集するページ"></select><button id="nextPage" type="button" aria-label="次のページ">→</button><button id="addPage" type="button">＋ ページを追加</button>
+<span id="pageCount" class="dim"></span></nav><div class="row"><button id="openTemplates" class="primary">テンプレートから始める</button><button id="select">選択・編集</button><button id="poly">多角形コマ</button><button id="rect">四角コマを追加</button><button id="bubble">吹き出しを配置</button><button id="closePoly" hidden>コマを確定</button><button id="cancel" hidden>中止</button><button id="undo">元に戻す</button><button id="redo">やり直す</button></div><div class="canvas-bar"><form class="row" id="canvasForm">
+<strong>キャンバス</strong>
+<span class="row canvas-presets"><button id="portrait" type="button">縦型</button><button id="landscape" type="button">横型</button></span>
+<label>幅 <input id="canvasW" type="number" min="400" max="4096" step="1" required value="1600"></label>
+<span aria-hidden="true">×</span>
+<label>高さ <input id="canvasH" type="number" min="400" max="4096" step="1" required value="2240"></label><span>px</span>
+<button type="submit">サイズを適用</button>
+</form><output id="canvasNote" aria-live="polite">入力したサイズでPNGを書き出します。既存の配置は紙面に合わせて伸縮します。</output></div>
+<p id="hint" role="status"></p></div>
+<dialog id="templatesDialog" aria-labelledby="templateTitle">
+<div class="template-head"><h2 id="templateTitle">コマ割りテンプレート</h2><button id="closeTemplates" autofocus>閉じる</button></div>
+<p>見本を選んで紙面に適用します。番号は右から左、上から下に付けています。</p>
+<div id="templateGrid" class="template-grid"></div>
+<div id="templateReview"><p id="templateSummary" aria-live="polite"></p><p id="templateWarning" class="template-warning"></p><button id="useTemplate" class="primary" disabled>選んだテンプレートを使う</button></div>
+</dialog>
+<main class="workspace"><section class="board"><svg class="paper" id="paper" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1120" aria-label="漫画の紙面" tabindex="0"><rect id="paperBg" width="800" height="1120" fill="white"/><g id="art"></g><g id="overlay"></g></svg></section>
+<aside><section class="card"><h2>選択中の設定</h2><div id="inspector"></div></section><details class="card layers-card" open><summary>コマと吹き出しの一覧</summary><div id="layers"></div></details></aside></main>
+<section class="card prompt-studio" id="promptStudio">
+<h2>参考画像・漫画プロンプト</h2>
+<p>生成先には、コマ割りPNG → 下の参考画像（2枚目以降）の順に添付し、生成プロンプトを貼り付けます。書き出し・コピーは表示中のページのみです。このアプリからの自動送信はありません。</p>
+<div class="prompt-grid"><div class="prompt-box">
+<section><h3>1. 参考画像</h3><p>1枚目はコマ割りPNGに固定。キャラクターや背景などの画像を追加し、対応を入力します。</p>
+<input id="refFiles" type="file" multiple accept="image/png,image/jpeg,image/webp" hidden><button id="addRef">参考画像を追加</button><div id="refRows"></div></section>
+<section><h3>2. 全体指定</h3><label>画風・時代・舞台など<textarea id="overall" rows="4" placeholder="例：ラインアート、フラットカラー。西部開拓時代の荒野の町。"></textarea></label>
+<fieldset class="keyword-box"><legend>よく使うキーワード</legend>
+<p class="dim">チェックした文言を「全体指定」の末尾に追加します。自由入力の文は書き換えません。</p>
+<div id="keywordRows"></div>
+<form id="keywordForm"><input id="keywordInput" type="text" maxlength="300" required aria-label="キーワードの文言" placeholder="キーワードを追加"><button id="keywordSubmit" type="submit">追加</button><button id="keywordCancel" type="button" hidden>中止</button></form>
+<output id="keywordStatus" aria-live="polite"></output>
+</fieldset></section>
+<section><h3>3. 各コマの指定</h3><div id="sceneRows"></div></section></div>
+<div class="prompt-box"><section><h3>4. 生成プロンプト</h3><div class="row"><button id="copyPrompt" class="primary">プロンプトをコピー</button><button id="savePrompt">テキスト保存</button></div>
+<output id="promptStatus" aria-live="polite"></output><textarea id="promptOut" aria-label="生成プロンプト" readonly></textarea></section>
+<section><details style="padding:0"><summary>共通ルール（編集可）</summary><textarea id="guideTemplate" aria-label="共通ルール"></textarea><button id="resetGuide">ひな形に戻す</button></details></section></div></div>
+</section>
+<details><summary>使い方・ショートカット</summary><p>多角形コマは頂点を3つ以上クリックし「コマを確定」。コマを選び、「サイズ変更」で四隅をドラッグして縦横を調整するか、「頂点編集」で個々の頂点をドラッグします。吹き出しはコマの内側をクリックして配置し、右下の点でサイズを調整できます。</p><p>Enter：多角形を確定 / Esc：中止 / Delete：選択を削除 / Ctrl・⌘ + Z：取り消し（Shift併用でやり直し）。作業を続ける場合はJSONを保存してください。</p></details>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), BASE_W=800,BASE_H=1120, ns='http://www.w3.org/2000/svg';
+const paper=$('paper'), art=$('art'), overlay=$('overlay');
+const clone=o=>o?.refs?{...o,panels:o.panels.map(p=>({...p,pts:p.pts.map(v=>v.slice())})),bubbles:o.bubbles.map(b=>({...b})),refs:o.refs.map(r=>({...r})),keywords:o.keywords?.map(k=>({...k}))}:JSON.parse(JSON.stringify(o)), clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), labelOk=x=>typeof x==='string'&&/^[0-9A-Za-z]{1,8}$/.test(x);
+const shapes={oval:'丸',round:'角丸',burst:'叫び',square:'四角',cloud:'雲',capsule:'カプセル',diamond:'ひし形'};
+const tails={nw:'左上',sw:'左下',ne:'右上',se:'右下',none:'なし'};
+const tailStyles={triangle:'三角形',dots:'丸3つ（○〇〇）',line:'線1本'};
+const tailOf=b=>b.tail??'sw', tailStyleOf=b=>Object.hasOwn(tailStyles,b.tailStyle)?b.tailStyle:'triangle', angleOf=b=>b.angle??0;
+const bubbleTransform=b=>`rotate(${angleOf(b)} ${b.x} ${b.y})`;
+function localDelta(dx,dy,angle){
+ const r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+ return [dx*c+dy*s,dy*c-dx*s];
+}
+const DEFAULT_BORDER=5, MAX_BORDER=30;
+const borderWidth=p=>p.border??DEFAULT_BORDER;
+const MAX_KEYWORDS=40, MAX_KEYWORD_TEXT=300;
+const defaultKeywords=()=>[
+ ['simple','シンプルな線で、簡潔に描く。'],
+ ['color','カラー漫画。'],
+ ['mono','モノクロ漫画。色の表現は黒塗りのベタとスクリーントーンのみ。'],
+ ['vertical','セリフは縦書き。']
+].map(([id,text])=>({id,text,on:false}));
+const fresh=()=>({version:2,canvasW:1600,canvasH:2240,panels:[],bubbles:[],refs:[],overall:'',keywords:defaultKeywords(),template:null});
+let doc=fresh(), selected=null, mode='select', draft=[], drag=null, before=[], after=[], status='', shape='oval', panelEdit='size', insertAfter=null;
+let sceneFields=new Map(), geometryOpen=false, canvasNotice='', nudgeMode='move';
+let nudgeReadout=null;
+const MAX_PAGES=30, MAX_PROJECT_BYTES=128*1024*1024;
+let pages=[], currentPage=0;
+function stashPage(){pages[currentPage]={doc,before,after}}
+function resetPageView(){
+ selected=null;mode='select';draft=[];insertAfter=null;status='';canvasNotice='';geometryOpen=false;
+}
+function openPage(index){
+ if(drag||index===currentPage||!pages[index])return false;
+ stashPage();currentPage=index;({doc,before,after}=pages[index]);resetPageView();render();return true;
+}
+function addPage(){
+ if(drag||pages.length>=MAX_PAGES)return false;
+ stashPage();
+ const next=fresh();
+ next.canvasW=doc.canvasW;next.canvasH=doc.canvasH;
+ next.keywords=doc.keywords.map(k=>({...k,on:false}));
+ next.template=doc.template;
+ pages.push({doc:next,before:[],after:[]});
+ return openPage(pages.length-1);
+}
+function pageControls(){
+ const pick=$('pagePicker'),n=Math.max(1,pages.length);
+ if(pick.children.length!==n){
+  pick.replaceChildren();
+  for(let i=0;i<n;i++)pick.add(new Option((i+1)+'ページ',String(i)));
+ }
+ pick.value=String(currentPage);
+ $('prevPage').disabled=currentPage===0;$('nextPage').disabled=currentPage>=n-1;
+ $('addPage').disabled=n>=MAX_PAGES;
+ $('pageCount').textContent='全 '+n+' ページ · PNGとプロンプトは表示中のページ';
+}
+function projectData(){
+ stashPage();return {version:3,currentPage,pages:pages.map(p=>p.doc)};
+}
+function validateProject(input){
+ if(input?.version!==3)return {currentPage:0,pages:[validate(input)]};
+ if(!Array.isArray(input.pages)||input.pages.length<1||input.pages.length>MAX_PAGES||!Number.isInteger(input.currentPage)||input.currentPage<0||input.currentPage>=input.pages.length)throw Error();
+ return {currentPage:input.currentPage,pages:input.pages.map(validate)};
+}
+function installProject(next){
+ pages=next.pages.map(doc=>({doc,before:[],after:[]}));
+ currentPage=next.currentPage;({doc,before,after}=pages[currentPage]);resetPageView();
+ status='プロジェクトを開きました。';render();
+}
+$('pagePicker').onchange=e=>openPage(Number(e.target.value));
+$('prevPage').onclick=()=>openPage(currentPage-1);
+$('nextPage').onclick=()=>openPage(currentPage+1);
+$('addPage').onclick=addPage;
+const validSize=n=>Number.isInteger(n)&&n>=400&&n<=4096;
+const pageW=()=>doc.canvasW/2, pageH=()=>doc.canvasH/2;
+function canvasControls(){
+ $('canvasW').value=doc.canvasW;$('canvasH').value=doc.canvasH;
+ $('portrait').setAttribute('aria-pressed',doc.canvasW===1600&&doc.canvasH===2240);
+ $('landscape').setAttribute('aria-pressed',doc.canvasW===2240&&doc.canvasH===1600);
+ $('canvasNote').textContent=canvasNotice||'入力したサイズでPNGを書き出します。既存の配置は紙面に合わせて伸縮します。';
+}
+function changeCanvas(w,h){
+ if(drag)return false;
+ if(!validSize(w)||!validSize(h)){$('canvasNote').textContent='幅・高さは400〜4096の整数で入力してください。';return false}
+ const oldW=pageW(),oldH=pageH(),W=w/2,H=h/2;
+ if(w===doc.canvasW&&h===doc.canvasH){canvasNotice='';canvasControls();return false}
+ const sx=W/oldW,sy=H/oldH;
+ mode='select';draft=[];insertAfter=null;status='';
+ canvasNotice='キャンバスを '+w+' × '+h+' px に変更しました。';
+ apply(()=>{
+  doc.canvasW=w;doc.canvasH=h;
+  for(const p of doc.panels)p.pts=p.pts.map(([x,y])=>[clamp(x*sx,0,W),clamp(y*sy,0,H)]);
+  for(const b of doc.bubbles){
+   b.w=clamp(b.w*sx,40,W);b.h=clamp(b.h*sy,32,H-24);
+   b.x=clamp(b.x*sx,b.w/2,W-b.w/2);b.y=clamp(b.y*sy,b.h/2,H-24-b.h/2);
+  }
+ });
+ return true;
+}
+const uid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+function node(tag,props={},parent=art){const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(props))e.setAttribute(k,v);parent.append(e);return e}
+function txt(value,x,y,size,parent=art,attrs={}){node('text',{x,y,'font-size':size,'font-family':'Arial, sans-serif','font-weight':700,'text-anchor':'middle','dominant-baseline':'central',...attrs},parent).textContent=value}
+const list=k=>k==='panel'?doc.panels:doc.bubbles, lookup=(k,id)=>list(k).find(o=>o.id===id), sel=()=>selected&&lookup(selected.kind,selected.id);
+const panelMark=x=>/^\d+$/.test(x)&&+x>=1&&+x<=20?String.fromCodePoint(0x245f+Number(x)):x;
+const bubbleMark=x=>/^\d+$/.test(x)&&+x>=1&&+x<=26?String.fromCharCode(64+Number(x)):x;
+const bubbleNext=used=>{for(const a of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')if(!used.has(a))return a;throw Error('吹き出し記号が上限です')};
+const polystr=pts=>pts.map(p=>p.join(',')).join(' ');
+function contains(pts,x,y){let yes=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){let [a,b]=pts[i],[c,d]=pts[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)yes=!yes}return yes}
+function bounds(pts){
+ const xs=pts.map(([x])=>x),ys=pts.map(([,y])=>y);
+ return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+}
+function panelCenter(pts){
+ const [l,t,r,b]=bounds(pts);let sum=0,cx=0,cy=0;
+ for(let i=0;i<pts.length;i++){const [x,y]=pts[i],[u,v]=pts[(i+1)%pts.length],a=x*v-u*y;sum+=a;cx+=(x+u)*a;cy+=(y+v)*a}
+ const center=Math.abs(sum)>1e-8?[cx/(3*sum),cy/(3*sum)]:[(l+r)/2,(t+b)/2];
+ if(contains(pts,...center))return center;
+ // A concave polygon's centroid may fall outside. Find an interior point near it.
+ const ys=[...new Set(pts.map(([,y])=>y))].sort((a,b)=>a-b);
+ let best=null,score=Infinity;
+ for(let j=1;j<ys.length;j++){
+  const y=(ys[j-1]+ys[j])/2,xs=[];
+  for(let i=0;i<pts.length;i++){
+   const [x,a]=pts[i],[u,c]=pts[(i+1)%pts.length];
+   if((a>y)!==(c>y))xs.push(x+(u-x)*(y-a)/(c-a));
+  }
+  xs.sort((a,b)=>a-b);
+  for(let i=0;i+1<xs.length;i+=2){
+   const span=xs[i+1]-xs[i];if(span<=0)continue;
+   const margin=Math.min(20,span/2),x=clamp(center[0],xs[i]+margin,xs[i+1]-margin);
+   const d=Math.hypot(x-center[0],y-center[1]);
+   if(d<score){score=d;best=[x,y]}
+  }
+ }
+ return best??center;
+}
+function resizePanel(pts,corner,dx,dy){
+ const W=pageW(),H=pageH();
+ const [l,t,r,b]=bounds(pts);if(r===l||b===t)return pts;
+ let L=l,T=t,R=r,B=b;
+ const mw=Math.min(24,r-l),mh=Math.min(24,b-t);
+ if(corner.includes('w'))L=clamp(l+dx,0,r-mw);else R=clamp(r+dx,l+mw,W);
+ if(corner.includes('n'))T=clamp(t+dy,0,b-mh);else B=clamp(b+dy,t+mh,H);
+ return pts.map(([x,y])=>[L===l&&R===r?x:clamp(L+(x-l)/(r-l)*(R-L),0,W),T===t&&B===b?y:clamp(T+(y-t)/(b-t)*(B-T),0,H)]);
+}
+const arrows={ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1],ArrowRight:[1,0]};
+function updateNudgeReadout(){
+ const p=selected?.kind==='panel'&&sel();if(!p||!nudgeReadout)return;
+ const [l,t,r,b]=bounds(p.pts), px=n=>Math.round(n*200)/100;
+ nudgeReadout.textContent=`左 ${px(l)} · 上 ${px(t)} / 幅 ${px(r-l)} × 高さ ${px(b-t)} px`;
+}
+function nudgePanel(key,resize,step=1){
+ const dir=arrows[key],p=selected?.kind==='panel'&&sel();
+ if(!dir||!p||mode!=='select'||drag)return false;
+ const dx=dir[0]*step/2,dy=dir[1]*step/2,old=clone(doc);
+ if(resize)p.pts=resizePanel(p.pts,'se',dx,dy);
+ else{
+  const [l,t,r,b]=bounds(p.pts);
+  const x=clamp(dx,-l,pageW()-r),y=clamp(dy,-t,pageH()-b);
+  if(x||y)p.pts=p.pts.map(([a,b])=>[clamp(a+x,0,pageW()),clamp(b+y,0,pageH())]);
+ }
+ saveStep(old);$('undo').disabled=!before.length;$('redo').disabled=!after.length;
+ draw();updateNudgeReadout();
+ return true;
+}
+function renderNudge(parent){
+ const box=make('div',parent);box.className='nudge-box';
+ make('h3',box,'コマ枠の微調整');
+ const bar=make('div',box);bar.className='row';bar.setAttribute('role','group');bar.setAttribute('aria-label','コマ枠の微調整');
+ const toggles=[],buttons=[];
+ const actions={move:['左へ移動','上へ移動','下へ移動','右へ移動'],resize:['幅を縮める','高さを縮める','高さを広げる','幅を広げる']};
+ function sync(){
+  toggles.forEach(([key,b])=>b.setAttribute('aria-pressed',nudgeMode===key));
+  buttons.forEach((b,i)=>{b.title=actions[nudgeMode][i];b.setAttribute('aria-label',b.title)});
+ }
+ for(const [key,label] of [['move','移動'],['resize','サイズ']]){
+  toggles.push([key,button(bar,label,()=>{nudgeMode=key;sync()})]);
+ }
+ for(const [key,label] of [['ArrowLeft','←'],['ArrowUp','↑'],['ArrowDown','↓'],['ArrowRight','→']]){
+  buttons.push(button(bar,label,e=>nudgePanel(key,nudgeMode==='resize',e?.altKey?10:1)));
+ }
+ sync();
+ make('p',box,'紙面：矢印キーで移動、Shift＋矢印キーでサイズ変更。Alt併用で10 px。').className='dim';
+ nudgeReadout=make('output',box);updateNudgeReadout();
+}
+function smallest(used){let i=1;while(used.has(String(i)))i++;return String(i)}
+function saveStep(old){if(JSON.stringify({...old,refs:old.refs.map(({data,...r})=>r)})!==JSON.stringify({...doc,refs:doc.refs.map(({data,...r})=>r)})||old.refs.some((r,i)=>r.data!==doc.refs[i]?.data)){before.push(old);if(before.length>80)before.shift();after=[]}}
+function apply(fn){const old=clone(doc);fn();saveStep(old);render()}
+function undo(back){const from=back?before:after,to=back?after:before;if(drag||!from.length)return;canvasNotice='';to.push(clone(doc));doc=from.pop();selected=null;mode='select';draft=[];render()}
+function controlMode(m){mode=m;draft=[];insertAfter=null;status='';render()}
+function group(kind,id){return node('g',{'data-kind':kind,'data-id':id})}
+function badge(s,x,y,parent){
+ const width=Math.max(39,s.length*15+15);
+ node('rect',{x:x-width/2,y:y-16,width,height:32,rx:6,fill:'#14243a'},parent);
+ txt(s,x,y,21,parent,{fill:'#fff','pointer-events':'none'});
+}
+function bubblePath(b,g){
+ const {x,y,w,h}=b,a=w/2,c=h/2, common={fill:'#fff',stroke:'#121b29','stroke-width':4,'stroke-linejoin':'round'};
+ const tail=tailOf(b),sx=tail.endsWith('w')?-1:1,sy=tail.startsWith('n')?-1:1;
+ const polygon=(n,radii,offset=0)=>Array.from({length:n},(_,i)=>{
+  const t=offset+i*2*Math.PI/n,f=radii(i);return [x+Math.cos(t)*a*f,y+Math.sin(t)*c*f];
+ });
+ // Draw the tail behind the body so the attachment never leaves an internal seam.
+ if(tail!=='none'){
+  const A=[x+sx*a*.36,y+sy*c*.35], B=[x+sx*a*.66,y+sy*(c+Math.min(22,h*.46))], C=[x+sx*a*.04,y+sy*c*.54];
+  const style=tailStyleOf(b), attrs={'data-tail':tail,'data-tail-style':style};
+  if(style==='dots'){
+   const unit=Math.min(1,w/90,h/65);
+   for(const [offset,side,r] of [[11,.44,6],[25,.62,4.5],[36,.78,3]]){
+    node('circle',{...common,...attrs,cx:x+sx*a*side,cy:y+sy*(c+offset*unit),r:r*unit,'stroke-width':2*unit},g);
+   }
+  }else if(style==='line'){
+   node('line',{...attrs,x1:x+sx*a*.2,y1:y+sy*c*.45,x2:B[0],y2:B[1],stroke:common.stroke,'stroke-width':3,'stroke-linecap':'round'},g);
+  }else node('path',{...common,...attrs,d:`M ${A.join(' ')} L ${B.join(' ')} L ${C.join(' ')} Z`},g);
+ }
+ if(b.shape==='round'||b.shape==='square'||b.shape==='capsule'){
+  const rx=b.shape==='square'?0:b.shape==='capsule'?Math.min(a,c):Math.min(22,h/4);
+  node('rect',{...common,x:x-a,y:y-c,width:w,height:h,rx},g);
+ }else if(b.shape==='burst'){
+  node('polygon',{...common,points:polystr(polygon(28,i=>i%2?.79:1))},g);
+ }else if(b.shape==='diamond'){
+  node('polygon',{...common,points:polystr(polygon(4,()=>1))},g);
+ }else if(b.shape==='cloud'){
+  const n=10,points=polygon(n,()=>.83);
+  const d=points.reduce((path,[px,py],i)=>{
+   const t=(i+.5)*2*Math.PI/n,[u,v]=points[(i+1)%n],cx=x+Math.cos(t)*a*1.09,cy=y+Math.sin(t)*c*1.09;
+   return path+` Q ${cx} ${cy} ${u} ${v}`;
+  },`M ${points[0].join(' ')}`)+' Z';
+  node('path',{...common,d},g);
+ }else node('ellipse',{...common,cx:x,cy:y,rx:a,ry:c},g);
+
+}
+function draw(){
+ paper.dataset.mode=mode;art.replaceChildren();overlay.replaceChildren();
+ for(const p of doc.panels){
+  const g=group('panel',p.id);
+  const width=borderWidth(p);
+  node('polygon',{points:polystr(p.pts),fill:width===0?'transparent':'#fafafa',stroke:width===0?'none':'#121b29','stroke-width':width,'stroke-linejoin':'round'},g);
+  if(width===0)node('polygon',{points:polystr(p.pts),fill:'none',stroke:'#778ba1','stroke-width':2,'stroke-dasharray':'9 7','pointer-events':'none','data-border-guide':''},overlay);
+ }
+ for(const p of doc.panels)badge(panelMark(p.label),...panelCenter(p.pts),group('panel',p.id));
+ for(const b of doc.bubbles){const g=group('bubble',b.id),outline=node('g',{transform:bubbleTransform(b)},g);bubblePath(b,outline);txt(bubbleMark(b.label),b.x,b.y,Math.max(9,Math.min(25,(b.w-14)/(bubbleMark(b.label).length*.62))),g,{'pointer-events':'none',fill:'#14243a'})}
+ const o=sel();
+ if(o&&mode==='select'){
+  if(selected.kind==='panel'){
+   node('polygon',{points:polystr(o.pts),class:'active'},overlay);
+   if(panelEdit==='vertex')o.pts.forEach(([x,y],i)=>node('circle',{cx:x,cy:y,r:10,class:'handle','data-handle':i},overlay));
+   else{
+    const [l,t,r,b]=bounds(o.pts);
+    node('rect',{x:l,y:t,width:r-l,height:b-t,class:'size-outline'},overlay);
+    for(const [c,x,y] of [['nw',l,t],['ne',r,t],['se',r,b],['sw',l,b]])node('rect',{x:x-10,y:y-10,width:20,height:20,rx:2,class:'handle size-'+c,'data-handle':'size-'+c},overlay);
+   }
+  }
+  else{const box=node('g',{transform:bubbleTransform(o)},overlay);node('rect',{x:o.x-o.w/2,y:o.y-o.h/2,width:o.w,height:o.h,class:'active'},box);node('circle',{cx:o.x+o.w/2,cy:o.y+o.h/2,r:10,class:'handle','data-handle':'size'},box)}
+ }
+ if(mode==='insert'&&draft.length){node('circle',{cx:draft[0][0],cy:draft[0][1],r:9,fill:'#007b74'},overlay)}
+ else if(draft.length){node('polyline',{points:polystr(draft),fill:'none',stroke:'#007b74','stroke-width':4,'stroke-dasharray':'9 6'},overlay);draft.forEach(([x,y])=>node('circle',{cx:x,cy:y,r:8,fill:'#007b74'},overlay))}
+}
+function make(tag,parent,value){const e=document.createElement(tag);if(value)e.textContent=value;parent.append(e);return e}
+function button(parent,name,fn,cls){const e=make('button',parent,name);if(cls)e.className=cls;e.onclick=fn;return e}
+function field(parent,title,input){const l=make('label',parent,title);l.append(input)}
+function render(){
+ const W=pageW(),H=pageH();
+ paper.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ paper.setAttribute('width',W);paper.setAttribute('height',H);
+ paper.setAttribute('style',`--paper-limit:${Math.min(860,640*W/H)}px`);
+ $('paperBg').setAttribute('width',W);$('paperBg').setAttribute('height',H);
+ pageControls();canvasControls();draw();
+ for(const m of ['select','poly','bubble'])$(m).setAttribute('aria-pressed',mode===m);
+ $('closePoly').hidden=mode!=='poly';$('closePoly').disabled=draft.length<3;$('cancel').hidden=mode==='select';
+ $('undo').disabled=!before.length;$('redo').disabled=!after.length;
+ sceneFields=new Map();nudgeReadout=null;
+ const anchor=lookup('panel',insertAfter);
+ const hints={insert:anchor?`コマ ${panelMark(anchor.label)} の次に四角コマを挿入します。すべてのコマ番号が一覧順に振り直されます。${draft.length?' 反対側の角をクリック。':' 最初の角をクリック。'}`:'挿入を中止してコマを選び直してください。',select:'コマや吹き出しをクリックして選択。ドラッグで移動できます。',poly:`紙面をクリックして頂点を追加：${draft.length}点。3点以上で確定。`,bubble:'吹き出しを置きたいコマの内側をクリック。'};
+ $('hint').textContent=status||hints[mode];
+ const i=$('inspector'), ls=$('layers'), o=sel();i.replaceChildren();ls.replaceChildren();
+ if(mode==='bubble'){
+  const s=document.createElement('select');for(const [k,v] of Object.entries(shapes))s.add(new Option(v,k));s.value=shape;s.onchange=()=>shape=s.value;field(i,'吹き出しの形',s);
+ }else if(mode==='insert')make('p',i,'紙面で対角の2点をクリックしてください。配置が確定するまで、番号は変わりません。');
+ else if(!o)make('p',i,'紙面や一覧から編集する項目を選択してください。');
+ else{
+  const kind=selected.kind, inspector=i;
+  if(mode==='select'&&kind==='panel')renderNudge(inspector);
+  if(mode==='select'&&kind==='bubble')bubbleAppearance(inspector,o);
+  if(mode==='select'){
+   const p=kind==='panel'?o:lookup('panel',o.panel);
+   if(p){
+    const quick=make('div',inspector);quick.id='quickEdit';quick.className='quick-edit';
+    make('h3',quick,'コマ '+panelMark(p.label)+(kind==='bubble'?' · 吹き出し '+bubbleMark(o.label):' の内容'));
+    if(kind==='panel')sceneField(quick,'描写・構図',p,'scene');
+    const bubbles=kind==='panel'?doc.bubbles.filter(b=>b.panel===p.id):[o];
+    for(const b of bubbles)dialogueFields(quick,b,'quick-dialogue');
+    if(kind==='bubble')button(quick,'所属コマの内容を編集',()=>choose('panel',p.id));
+   }
+  }
+  const geometry=make('details',inspector);geometry.className='geometry';geometry.open=geometryOpen;
+  geometry.ontoggle=()=>{if(geometry.isConnected)geometryOpen=geometry.open};
+  make('summary',geometry,kind==='panel'?'コマ枠・番号の設定':'吹き出しの形・記号の設定');
+  const controlsBody=make('div',geometry);controlsBody.className='geometry-body';
+  const input=document.createElement('input');input.value=o.label;input.maxLength=8;
+  input.onchange=()=>{const v=input.value.trim().replace(/[Ａ-Ｚａ-ｚ０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).toUpperCase();const peers=list(kind).filter(z=>z.id!==o.id&&(kind==='panel'||z.panel===o.panel));if(!labelOk(v)||(kind==='bubble'&&!/^[A-Z]$/.test(v))||peers.some(z=>kind==='panel'?panelMark(z.label)===panelMark(v):z.label===v)){status=kind==='bubble'?'同じコマ内で重複しない A〜Z を指定してください。':'重複しない半角英数字（1〜8文字）を指定してください。';render();return}status='';apply(()=>o.label=v)};
+  field(controlsBody,kind==='panel'?'コマ番号':'吹き出し番号・記号',input);
+  if(kind==='bubble'){
+   const p=document.createElement('select');for(const f of doc.panels)p.add(new Option('コマ '+f.label,f.id));p.value=o.panel;p.onchange=()=>{const ids=new Set(doc.bubbles.filter(b=>b!==o&&b.panel===p.value).map(b=>b.label));if(ids.size>=26){status='移動先の吹き出しは A〜Z がすべて使われています。';render();return}apply(()=>{o.panel=p.value;if(ids.has(o.label))o.label=bubbleNext(ids)})};field(controlsBody,'所属コマ',p);
+  }else{
+   const width=document.createElement('input');
+   width.type='number';width.min=0;width.max=MAX_BORDER;width.step=1;width.value=borderWidth(o);width.id='panel-border';width.setAttribute('aria-describedby','panel-border-help');
+   width.onchange=()=>{
+    const n=width.valueAsNumber;
+    if(!Number.isInteger(n)||n<0||n>MAX_BORDER){width.value=borderWidth(o);status='枠線の太さは0〜30の整数で指定してください。';$('hint').textContent=status;return}
+    status='';apply(()=>{o.border=n});
+   };
+   field(controlsBody,'枠線の太さ',width);
+   const help=make('p',controlsBody,'0＝枠線なし。点線のガイドはPNGに入りません。');help.id='panel-border-help';help.className='dim';
+   const controls=make('div',controlsBody);controls.className='row edit-mode';controls.setAttribute('role','group');controls.setAttribute('aria-label','コマ枠の編集方法');
+   for(const [key,label] of [['size','サイズ変更'],['vertex','頂点編集']]){
+    const b=button(controls,label,()=>{if(drag||panelEdit===key)return;panelEdit=key;status='';render();$('edit-'+key).focus()});b.id='edit-'+key;b.setAttribute('aria-pressed',panelEdit===key);
+   }
+   make('p',controlsBody,panelEdit==='size'?'四隅の四角い取っ手で、コマ全体の幅と高さを調整します。':'丸い点をドラッグして、頂点を1つずつ動かします。');
+  }
+  if(mode==='select'&&kind==='panel'){
+   const insert=button(controlsBody,'このコマの後に挿入',()=>beginInsert(o.id));insert.disabled=doc.panels.length>=200;
+   make('p',controlsBody,'挿入するとコマ番号を一覧順に①から振り直します。コマの位置やセリフは変わりません。').className='dim';
+  }
+  button(controlsBody,'選択項目を削除',remove,'warn');
+
+ }
+ if(!doc.panels.length)make('p',ls,'テンプレートを選ぶか、四角コマ・多角形コマを追加してください。');
+ for(const p of doc.panels){const el=button(ls,'コマ '+p.label,()=>choose('panel',p.id),'item');el.setAttribute('aria-pressed',selected?.id===p.id);
+ for(const b of doc.bubbles.filter(b=>b.panel===p.id)){const be=button(ls,'吹き出し '+p.label+'-'+b.label,()=>choose('bubble',b.id),'item sub');be.setAttribute('aria-pressed',selected?.id===b.id)}}
+ renderPrompt();
+}
+function bubbleAppearance(parent,o){
+ const box=make('div',parent);box.className='nudge-box';
+ make('h3',box,'吹き出しの形・しっぽ・回転');
+ const shapeInput=document.createElement('select');
+ for(const [k,v] of Object.entries(shapes))shapeInput.add(new Option(v,k));
+ shapeInput.value=o.shape;shapeInput.onchange=()=>apply(()=>o.shape=shapeInput.value);
+ field(box,'吹き出しの形',shapeInput);
+ const tailInput=document.createElement('select');
+ for(const [k,v] of Object.entries(tails))tailInput.add(new Option(v,k));
+ tailInput.value=tailOf(o);tailInput.onchange=()=>apply(()=>o.tail=tailInput.value);
+ field(box,'しっぽの位置（回転前の向き）',tailInput);
+ const tailStyleInput=document.createElement('select');
+ for(const [k,v] of Object.entries(tailStyles))tailStyleInput.add(new Option(v,k));
+ tailStyleInput.value=tailStyleOf(o);tailStyleInput.disabled=tailOf(o)==='none';
+ tailStyleInput.onchange=()=>apply(()=>o.tailStyle=tailStyleInput.value);
+ field(box,'しっぽの形',tailStyleInput);
+ const angle=document.createElement('input');angle.type='number';angle.min=-180;angle.max=180;angle.step=1;angle.value=angleOf(o);
+ angle.onchange=()=>{const n=angle.valueAsNumber;if(Number.isInteger(n)&&n>=-180&&n<=180)apply(()=>o.angle=n);else angle.value=angleOf(o)};
+ field(box,'回転角度（°）',angle);
+ const controls=make('div',box);controls.className='row';
+ for(const [label,delta] of [['↶ 15°',-15],['↷ 15°',15],['回転を戻す',0]]){
+  button(controls,label,()=>apply(()=>{o.angle=delta?((angleOf(o)+delta+540)%360)-180:0}));
+ }
+}
+function choose(kind,id){mode='select';draft=[];status='';selected={kind,id};render()}
+function beginInsert(id){
+ if(drag||!lookup('panel',id)||doc.panels.length>=200)return;
+ insertAfter=id;mode='insert';draft=[];status='';render();
+}
+function placeInsert(x,y){
+ if(mode!=='insert')return false;
+ const index=doc.panels.findIndex(p=>p.id===insertAfter);
+ if(index<0||doc.panels.length>=200){controlMode('select');return false}
+ if(!draft.length){draft=[[x,y]];render();return false}
+ const [a,b]=draft[0],l=Math.min(x,a),t=Math.min(y,b),r=Math.max(x,a),bot=Math.max(y,b);
+ if(r-l<24||bot-t<24){status='幅と高さがもう少し大きくなる位置を選んでください。';render();return false}
+ const p={id:uid(),label:String(index+2),pts:[[l,t],[r,t],[r,bot],[l,bot]],scene:''};
+ mode='select';draft=[];insertAfter=null;selected={kind:'panel',id:p.id};
+ status='コマを挿入し、一覧順に番号を振り直しました。';
+ apply(()=>{doc.panels.splice(index+1,0,p);doc.panels.forEach((panel,j)=>panel.label=String(j+1))});
+ return true;
+}
+function addPanel(pts){if(doc.panels.length>=200){status='1ページのコマは200個までです。';render();return}const p={id:uid(),label:smallest(new Set(doc.panels.map(p=>p.label))),pts};mode='select';draft=[];status='';selected={kind:'panel',id:p.id};apply(()=>doc.panels.push(p))}
+function closePoly(){if(mode!=='poly'||draft.length<3)return;const a=Math.abs(draft.reduce((s,[x,y],i)=>{const [u,v]=draft[(i+1)%draft.length];return s+x*v-y*u},0));if(a<80){status='面積のある多角形にしてください。';render();return}addPanel(draft.slice())}
+function remove(){if(!sel())return;const {kind,id}=selected;selected=null;status='';apply(()=>{if(kind==='panel'){doc.panels=doc.panels.filter(p=>p.id!==id);doc.bubbles=doc.bubbles.filter(b=>b.panel!==id)}else doc.bubbles=doc.bubbles.filter(b=>b.id!==id)})}
+function pt(e){const W=pageW(),H=pageH(), p=paper.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(paper.getScreenCTM().inverse());return [clamp(Math.round(q.x),0,W),clamp(Math.round(q.y),0,H)]}
+paper.addEventListener('pointerdown',e=>{
+ if(e.button!==0||drag)return;
+ if(document.activeElement.matches('#inspector input:not([type=text])'))document.activeElement.blur();
+ const [x,y]=pt(e),W=pageW(),H=pageH();status='';
+ if(mode==='insert'){placeInsert(x,y);return}
+ if(mode==='poly'){if(draft.length<3||Math.hypot(x-draft[0][0],y-draft[0][1])>15){if(draft.length<100)draft.push([x,y]);render()}else closePoly();return}
+ if(mode==='bubble'){
+  if(doc.bubbles.length>=500){status='1ページの吹き出しは500個までです。';render();return}
+  const p=[...doc.panels].reverse().find(p=>contains(p.pts,x,y));if(!p){status='コマの内側をクリックしてください。';render();return}
+  if(doc.bubbles.filter(b=>b.panel===p.id).length>=26){status='1コマの吹き出しは A〜Z の26個までです。';render();return}
+  const b={id:uid(),panel:p.id,label:bubbleNext(new Set(doc.bubbles.filter(b=>b.panel===p.id).map(b=>b.label))),shape,tail:'sw',tailStyle:'triangle',angle:0,x:clamp(x,80,W-80),y:clamp(y,55,H-80),w:150,h:90};
+  selected={kind:'bubble',id:b.id};mode='select';apply(()=>doc.bubbles.push(b));return;
+ }
+ const h=e.target.getAttribute('data-handle'), g=e.target.closest('[data-kind]');
+ if(h===null&&!g){selected=null;render();return}
+ if(g)selected={kind:g.dataset.kind,id:g.dataset.id};
+ paper.focus?.({preventScroll:true});
+ const o=sel();if(!o)return;
+ drag={pointer:e.pointerId,x,y,h,start:clone(o),old:clone(doc),kind:selected.kind};
+ paper.setPointerCapture(e.pointerId);render();
+});
+paper.addEventListener('pointermove',e=>{
+ if(!drag||drag.pointer!==e.pointerId)return;
+ const W=pageW(),H=pageH(), [x,y]=pt(e), d=drag, s=d.start, o=sel();if(!o)return;
+ if(d.kind==='panel'){
+  if(d.h?.startsWith('size-'))o.pts=resizePanel(s.pts,d.h.slice(5),x-d.x,y-d.y);
+  else if(d.h!==null)o.pts[Number(d.h)]=[x,y];else{
+  const xx=s.pts.map(p=>p[0]), yy=s.pts.map(p=>p[1]);
+  const dx=clamp(x-d.x,-Math.min(...xx),W-Math.max(...xx)),dy=clamp(y-d.y,-Math.min(...yy),H-Math.max(...yy));
+  o.pts=s.pts.map(([a,b])=>[a+dx,b+dy]);
+ }}else if(d.h==='size'){
+  const [dx,dy]=localDelta(x-d.x,y-d.y,angleOf(s));
+  o.w=clamp(s.w+2*dx,40,2*Math.min(o.x,W-o.x));o.h=clamp(s.h+2*dy,32,2*Math.min(o.y,H-o.y-24));
+ }else{o.x=clamp(s.x+x-d.x,s.w/2,W-s.w/2);o.y=clamp(s.y+y-d.y,s.h/2,H-s.h/2-24)}
+ draw();updateNudgeReadout();
+});
+function finish(e,abort){if(!drag||drag.pointer!==e.pointerId)return;const d=drag;drag=null;if(abort)doc=d.old;else saveStep(d.old);render()}
+paper.addEventListener('pointerup',e=>finish(e,false));paper.addEventListener('pointercancel',e=>finish(e,true));paper.addEventListener('lostpointercapture',e=>finish(e,true));
+$('select').onclick=()=>controlMode('select');$('poly').onclick=()=>controlMode('poly');$('bubble').onclick=()=>controlMode('bubble');
+$('rect').onclick=()=>{const j=doc.panels.length%9,x=32+(j%3)*250,y=42+Math.floor(j/3)*340;addPanel([[x,y],[x+226,y],[x+226,y+300],[x,y+300]].map(([a,b])=>[a*pageW()/BASE_W,b*pageH()/BASE_H]))};
+$('cancel').onclick=()=>controlMode('select');$('closePoly').onclick=closePoly;$('undo').onclick=()=>undo(true);$('redo').onclick=()=>undo(false);
+window.addEventListener('keydown',e=>{if($('templatesDialog').open)return;if(e.target.matches('input,select,textarea,[contenteditable=true]'))return;
+ if(Object.hasOwn(arrows,e.key)&&!e.ctrlKey&&!e.metaKey&&(e.target===paper||e.target===document.body||e.target.closest?.('.nudge-box'))){
+  if(nudgePanel(e.key,e.shiftKey,e.altKey?10:1))e.preventDefault();
+  return;
+ }
+ if(e.target.matches('button')&&e.key==='Enter')return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo(!e.shiftKey)}
+ else if(e.key==='Escape')controlMode('select');else if(e.key==='Enter'&&mode==='poly'){e.preventDefault();closePoly()}else if(e.key==='Delete'&&mode==='select'&&sel())remove()});
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}
+$('save').onclick=()=>{
+ const blob=new Blob([JSON.stringify(projectData())],{type:'application/json'});
+ if(blob.size>MAX_PROJECT_BYTES){status='JSONが128 MBを超えています。参考画像を減らしてから保存してください。';render();return}
+ download(blob,'komawari-project.json');
+};
+$('load').onclick=()=>$('file').click();
+$('canvasForm').onsubmit=e=>{e.preventDefault();changeCanvas($('canvasW').valueAsNumber,$('canvasH').valueAsNumber)};
+$('portrait').onclick=()=>changeCanvas(1600,2240);
+$('landscape').onclick=()=>changeCanvas(2240,1600);
+const inRange=(v,max)=>Number.isFinite(v)&&v>=0&&v<=max;
+function validate(d){
+ if(![1,2].includes(d?.version)||!Array.isArray(d.panels)||!Array.isArray(d.bubbles)||d.panels.length>200||d.bubbles.length>500)throw Error();
+ const canvasW=d.canvasW===undefined?1600:d.canvasW,canvasH=d.canvasH===undefined?2240:d.canvasH;
+ if(!validSize(canvasW)||!validSize(canvasH))throw Error();
+ const W=canvasW/2,H=canvasH/2,eps=1e-7;
+ const ids=new Set(), labels=new Set(), scopes=new Set();
+ for(const p of d.panels){if(!p||typeof p.id!=='string'||ids.has(p.id)||!labelOk(p.label)||labels.has(panelMark(p.label.toUpperCase()))||!Array.isArray(p.pts)||p.pts.length<3||p.pts.length>100||!p.pts.every(a=>Array.isArray(a)&&a.length===2&&inRange(a[0],W)&&inRange(a[1],H)))throw Error();ids.add(p.id);labels.add(panelMark(p.label.toUpperCase()))}
+ const panelIds=new Set(ids);
+ for(const b of d.bubbles){if(!b||typeof b.id!=='string'||ids.has(b.id)||!panelIds.has(b.panel)||!labelOk(b.label)||(d.version===2&&!/^[A-Z]$/.test(b.label))||!Object.hasOwn(shapes,b.shape)||!inRange(b.x,W)||!inRange(b.y,H)||!inRange(b.w,W)||!inRange(b.h,H)||b.w<40||b.h<32||b.x+eps<b.w/2||W-b.x+eps<b.w/2||b.y+eps<b.h/2||H-b.y-24+eps<b.h/2)throw Error();const key=JSON.stringify([b.panel,b.label.toUpperCase()]);if(scopes.has(key))throw Error();scopes.add(key);ids.add(b.id)}
+ for(const x of [...d.panels,...d.bubbles])x.label=x.label.toUpperCase();
+ const refs=d.version===2?d.refs:[];
+ if(!Array.isArray(refs)||refs.length>12||refs.some(r=>!r||typeof r.name!=='string'||typeof r.role!=='string'||typeof r.data!=='string'||r.data.length>4200000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(r.data)))throw Error();
+ const usedByPanel=new Map(d.panels.map(p=>[p.id,new Set()]));
+ for(const b of d.bubbles)if(/^[A-Z]$/.test(b.label))usedByPanel.get(b.panel).add(b.label)
+ for(const b of d.bubbles){const a=bubbleMark(b.label),used=usedByPanel.get(b.panel);b.label=/^[A-Z]$/.test(b.label)?b.label:/^[A-Z]$/.test(a)&&!used.has(a)?a:bubbleNext(used);used.add(b.label)}
+ const asText=v=>typeof v==='string'?v:'';
+ const keywords=d.keywords===undefined?defaultKeywords():d.keywords;
+ if(!Array.isArray(keywords)||keywords.length>MAX_KEYWORDS)throw Error();
+ const kIds=new Set(),kTexts=new Set();
+ for(const k of keywords){
+  if(!k||typeof k.id!=='string'||!k.id||kIds.has(k.id)||typeof k.text!=='string'||!k.text.trim()||k.text.length>MAX_KEYWORD_TEXT||kTexts.has(k.text.trim())||typeof k.on!=='boolean')throw Error();
+  kIds.add(k.id);kTexts.add(k.text.trim());
+ }
+ return {version:2,canvasW,canvasH,panels:d.panels.map(p=>({id:p.id,label:p.label,pts:p.pts,scene:asText(p.scene),border:Number.isInteger(p.border)&&p.border>=0&&p.border<=MAX_BORDER?p.border:DEFAULT_BORDER})),bubbles:d.bubbles.map(b=>({id:b.id,panel:b.panel,label:bubbleMark(b.label),shape:b.shape,tail:Object.hasOwn(tails,b.tail)?b.tail:'sw',tailStyle:tailStyleOf(b),angle:Number.isInteger(b.angle)&&b.angle>=-180&&b.angle<=180?b.angle:0,x:b.x,y:b.y,w:b.w,h:b.h,speaker:asText(b.speaker),dialogue:asText(b.dialogue)})),refs:refs.map(r=>({name:r.name,role:r.role,data:r.data})),overall:asText(d.overall),keywords:keywords.map(({id,text,on})=>({id,text:text.trim(),on})),template:typeof d.template==='string'?d.template:null};
+}
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>MAX_PROJECT_BYTES)throw Error();const next=validateProject(JSON.parse(await f.text()));if(!drag)installProject(next)}catch{status='このJSONは開けませんでした。現在の紙面は保持しています。';render()}};
+$('png').onclick=()=>{
+ const page=currentPage+1,multi=pages.length>1,W=pageW(),H=pageH(),svg=paper.cloneNode(true);svg.removeAttribute('style');svg.querySelector('#overlay').remove();svg.setAttribute('width',W);svg.setAttribute('height',H);
+ const u=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml;charset=utf-8'})),img=new Image();
+ const fail=()=>{status='PNGを書き出せませんでした。';render()};
+ img.onload=()=>{URL.revokeObjectURL(u);const canvas=document.createElement('canvas');canvas.width=W*2;canvas.height=H*2;canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);canvas.toBlob(b=>b?download(b,!multi?'komawari-layout.png':`komawari-p${page}-layout.png`):fail(),'image/png')};
+ img.onerror=()=>{URL.revokeObjectURL(u);fail()};img.src=u;
+};
+const DEFAULT_GUIDE=`添付されたコマ割り画像を使用し、【各コマの指定】に書かれたイラストとセリフを対応する場所に配置して、1ページの漫画を生成してください。
+構成案の説明や、画像生成用プロンプトの再出力は不要です。
+
+【参考画像の役割】
+参考画像1枚目は、コマ割りと吹き出しの配置を指定する画像です。コマ内にネームがある場合は構図の参考にしてください。参考画像2枚目以降の用途、人物、衣装などは【参考画像の対応】に従い、対応を勝手に決めたり、別のキャラクターに置き換えたりしないでください。
+
+【コマ番号の読み方】
+①、②、③などはコマを識別する目印です。【各コマの指定】の番号を画像内の同じ番号に対応させてください。番号そのものは人物の配置位置ではありません。
+コマ数・位置・形状・大きさ・枠線・余白・ページの縦横比を維持し、コマを追加、削除、分割、結合、並べ替えしないでください。
+
+【吹き出し記号の読み方】
+A〜Zは吹き出しを識別する記号です。「A（話者名）：セリフ」をそのコマのAに入れてください。同じアルファベットが別のコマにもある場合は、コマ番号と記号の組み合わせで区別してください。
+枠があれば位置・大きさ・形状を維持し、記号だけの場合はその位置を基準に吹き出しを作ってください。尾は話者の方向へ向け、セリフを別の吹き出しへ移したり、複数の吹き出しをまとめたりしないでください。
+
+【ネームの活用】
+ネームがある場合は、人物や小物の配置、大きさ、向き、ポーズ、視線、画角、背景との位置関係を構図の基準としてください。棒人間やラフ線はそのまま描かず、外見・衣装・画風は対応する参考画像と文章に従ってください。人体、遠近、重なりは自然に整えつつ、指定のない視点や配置の大きな変更は避けてください。ネームのないコマはコマ形状・吹き出し・場面指定を基に構成してください。
+
+【イラストの配置】
+各コマに指定された場面、動作、表情、視線、姿勢、位置関係を描いてください。吹き出しの領域を先に確保し、顔や重要な動作を隠さないようにしてください。吹き出しは移動しないでください。キャラクターの外見・衣装・小物は各コマで統一してください。背景や小物の細部は補えますが、指定のない出来事・登場人物・展開は追加しないでください。
+
+【文字の扱い】
+セリフは語尾、句読点、記号も含めて原文のまま使い、読みやすさのための改行と文字サイズだけ調整してください。話者名やネームのメモ、指定のないセリフ・ナレーション・効果音は印字しないでください。識別用の番号と記号、ラフ線、補助線、矢印、書き込みは完成画像に残さず、指定されたコマ枠と吹き出しは残し、枠線なしのコマに枠線は描かないでください。
+
+【不明点・未指定部分の扱い】
+コマ番号、記号、話者、参考画像の対応が不明な場合、またはネームと文章が矛盾する場合は、生成前に該当箇所だけ確認してください。文章で変更が明示されている場合はその指示に従ってください。指定のない内容は作らず、「空欄」のコマや吹き出しは空欄のままにしてください。`;
+function promptText(d=doc){
+ const parts=[d.template??DEFAULT_GUIDE,'【参考画像の対応】\n参考画像1枚目：コマ割り・吹き出し配置。'];
+ for(const [i,r] of d.refs.entries())parts[1]+='\n参考画像'+(i+2)+'枚目：'+(r.role.trim()||'（対応未入力）');
+ const own=d.overall.trim(), existing=new Set(own.split(/\r?\n/).map(line=>line.trim()));
+ const chosen=(d.keywords??[]).filter(k=>k.on&&!existing.has(k.text)).map(k=>k.text);
+ parts.push('【全体指定】\n'+([own,...chosen].filter(Boolean).join('\n')||'（指定なし）'));
+ const scene=d.panels.map(p=>{
+  const b=d.bubbles.filter(x=>x.panel===p.id);
+  const body=(p.scene??'').trim();
+  return panelMark(p.label)+'\n'+(borderWidth(p)===0?'枠線なし。このコマには枠線を描かないでください。\n':'')+(body||'空欄')+(b.length?'\n\n'+b.map(x=>{
+   const who=(x.speaker??'').trim(), words=x.dialogue??'';
+   return bubbleMark(x.label)+(who?'（'+who+'）':'')+'：'+(words.trim()?words:'空欄');
+  }).join('\n'):'');
+ });
+ parts.push('【各コマの指定】'+(scene.length?'\n\n'+scene.join('\n\n'):''));
+ return parts.join('\n\n');
+}
+function preview(){ $('promptOut').value=promptText(); }
+function editorField(parent,title,value,fn,multi=true){
+ const e=document.createElement(multi?'textarea':'input');if(multi)e.rows=2;else e.type='text';e.value=value??'';field(parent,title,e);
+ e.oninput=()=>{fn(e.value);preview()};return e;
+}
+function sceneField(parent,title,o,key,multi=true){
+ const id=JSON.stringify([o.id,key]);
+ const peers=sceneFields.get(id)??[];
+ const e=editorField(parent,title,o[key],value=>{
+  o[key]=value;
+  for(const peer of peers)if(peer!==e)peer.value=value;
+ },multi);
+ peers.push(e);sceneFields.set(id,peers);
+ return e;
+}
+function dialogueFields(parent,b,cls){
+ const line=make('div',parent);line.className=cls;
+ sceneField(line,bubbleMark(b.label)+'の話者',b,'speaker',false);
+ sceneField(line,bubbleMark(b.label)+'のセリフ',b,'dialogue');
+}
+let keywordEditing=null;
+function keywordEditor(k){
+ keywordEditing=k??null;
+ $('keywordInput').value=k?.text??'';
+ $('keywordInput').placeholder=k?'キーワードを編集':'キーワードを追加';
+ $('keywordSubmit').textContent=k?'変更を保存':'追加';
+ $('keywordCancel').hidden=!k;
+ if(k)$('keywordInput').focus();
+}
+function renderKeywords(){
+ const rows=$('keywordRows');rows.replaceChildren();
+ for(const k of doc.keywords){
+  const row=make('div',rows);row.className='keyword-row';
+  const label=make('label',row);label.className='keyword-choice';
+  const check=make('input',label);check.type='checkbox';check.checked=k.on;
+  make('span',label,k.text);
+  check.onchange=()=>{
+   const old=clone(doc);k.on=check.checked;
+   saveStep(old);$('undo').disabled=!before.length;$('redo').disabled=!after.length;
+   preview();
+  };
+  const e=button(row,'編集',()=>{keywordEditor(k);$('keywordStatus').textContent=''});
+  e.setAttribute('aria-label','キーワードを編集：'+k.text);
+ }
+ if(!doc.keywords.length)make('p',rows,'キーワードはまだありません。');
+ if(keywordEditing&&!doc.keywords.includes(keywordEditing))keywordEditor(null);
+}
+function saveKeyword(value){
+ const status=$('keywordStatus'),text=value.trim(),current=keywordEditing;
+ if(!text||text.length>MAX_KEYWORD_TEXT){status.textContent='文言は1〜300文字で入力してください。';return false}
+ if(doc.keywords.some(k=>k!==current&&k.text===text)){status.textContent='同じ文言は登録済みです。';return false}
+ if(!current&&doc.keywords.length>=MAX_KEYWORDS){status.textContent='キーワードは40件まで登録できます。';return false}
+ keywordEditor(null);
+ apply(()=>{if(current)current.text=text;else doc.keywords.push({id:uid(),text,on:false})});
+ status.textContent=current?'キーワードを更新しました。':'キーワードを追加しました。';
+ return true;
+}
+$('keywordForm').onsubmit=e=>{e.preventDefault();saveKeyword($('keywordInput').value)};
+$('keywordCancel').onclick=()=>{keywordEditor(null);$('keywordStatus').textContent=''};
+function renderPrompt(){
+ renderKeywords();
+ const rr=$('refRows'), sr=$('sceneRows');
+ rr.replaceChildren();sr.replaceChildren();$('overall').value=doc.overall;$('guideTemplate').value=doc.template??DEFAULT_GUIDE;
+ if(!doc.refs.length)make('p',rr,'参考画像はまだありません。');
+ for(const [i,r] of doc.refs.entries()){
+  const row=make('div',rr);row.className='ref-row';const head=make('div',row);head.className='ref-head';
+  const img=make('img',head);img.src=r.data;img.alt='';make('strong',head,(i+2)+'枚目 · '+r.name);
+  editorField(row,'画像の用途・対応',r.role,v=>r.role=v,false).placeholder='例：[魔女]の外見・衣装';
+  const bar=make('div',row);bar.className='row';
+  const move=(j)=>apply(()=>{[doc.refs[i],doc.refs[j]]=[doc.refs[j],doc.refs[i]]});
+  button(bar,'↑ 上へ',()=>move(i-1)).disabled=i===0;
+  button(bar,'↓ 下へ',()=>move(i+1)).disabled=i===doc.refs.length-1;
+  button(bar,'この画像を保存',async()=>{const resp=await fetchImageBlob(r.data);download(resp,String(i+2).padStart(2,'0')+'-'+r.name)});
+  button(bar,'外す',()=>apply(()=>doc.refs.splice(i,1)),'warn');
+ }
+ if(!doc.panels.length)make('p',sr,'紙面にコマを作ると、入力欄がここに並びます。');
+ for(const p of doc.panels){
+  const row=make('div',sr);row.className='scene-row';make('h3',row,'コマ '+panelMark(p.label));
+  sceneField(row,'描写・構図',p,'scene').placeholder='空欄の場合はそのコマを空欄と指定';
+  for(const b of doc.bubbles.filter(b=>b.panel===p.id))dialogueFields(row,b,'dialogue');
+ }
+ preview();
+}
+function fetchImageBlob(data){const [head,body]=data.split(',');const binary=atob(body);return new Blob([Uint8Array.from(binary,c=>c.charCodeAt(0))],{type:head.slice(5,-7)})}
+async function isImage(f){
+ const b=new Uint8Array(await f.slice(0,12).arrayBuffer()), sig=(i,a)=>a.every((x,j)=>b[i+j]===x);
+ return f.type==='image/png'?sig(0,[137,80,78,71,13,10,26,10]):f.type==='image/jpeg'?sig(0,[255,216,255]):sig(0,[82,73,70,70])&&sig(8,[87,69,66,80]);
+}
+function readRef(f){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({name:f.name,role:'',data:reader.result});reader.onerror=reject;reader.readAsDataURL(f)})}
+$('overall').oninput=e=>{doc.overall=e.target.value;preview()};
+$('guideTemplate').oninput=e=>{doc.template=e.target.value;preview()};
+$('resetGuide').onclick=()=>apply(()=>doc.template=null);
+$('addRef').onclick=()=>$('refFiles').click();
+$('refFiles').onchange=async e=>{
+ const files=Array.from(e.target.files);e.target.value='';let skipped=0;const refs=[];
+ for(const f of files){
+  if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>3000000||doc.refs.length+refs.length>=12){skipped++;continue}
+  try{if(!await isImage(f)){skipped++;continue}refs.push(await readRef(f))}catch{skipped++}
+ }
+ if(refs.length)apply(()=>doc.refs.push(...refs.slice(0,12-doc.refs.length)));
+ $('promptStatus').textContent=skipped?'一部を追加できませんでした。PNG/JPEG/WebP、1枚3MBまで、最大12枚です。':refs.length?'参考画像を追加しました。':'';
+};
+$('copyPrompt').onclick=async()=>{
+ const out=$('promptOut');let ok=false;
+ try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(out.value);ok=true}}catch{}
+ if(!ok){out.focus();out.select();out.setSelectionRange(0,out.value.length);try{ok=document.execCommand('copy')}catch{}}
+ $('promptStatus').textContent=ok?'コピーしました。':'本文を選択しました。Ctrl+C、⌘+C、またはコピー操作を使ってください。';
+};
+$('savePrompt').onclick=()=>download(new Blob([$('promptOut').value],{type:'text/plain;charset=utf-8'}),pages.length<=1?'komawari-prompt.txt':`komawari-p${currentPage+1}-prompt.txt`);
+
+const box=(x1,y1,x2,y2)=>[[x1,y1],[x2,y1],[x2,y2],[x1,y2]];
+const margins={l:45,r:755,t:45,b:1075};
+const full=(a,b)=>box(margins.l,a,margins.r,b);
+const pair=(a,b)=>[box(413,a,755,b),box(45,a,387,b)];
+const rail=(a,b)=>[box(525,a,755,b),box(285,a,505,b),box(45,a,265,b)];
+const layoutTemplates=[
+ {name:'一枚絵',pts:[full(45,1075)]},
+ {name:'上下2コマ',pts:[full(45,545),full(575,1075)]},
+ {name:'縦3段',pts:[full(45,366),full(400,720),full(754,1075)]},
+ {name:'上に見せ場',pts:[full(45,580),...pair(610,1075)]},
+ {name:'四コマ漫画',pts:[full(45,282),full(310,547),full(575,812),full(840,1075)]},
+ {name:'均等4コマ',pts:[...pair(45,545),...pair(575,1075)]},
+ {name:'最後に大ゴマ',pts:[...pair(45,310),...pair(340,605),full(635,1075)]},
+ {name:'均等6コマ',pts:[...pair(45,366),...pair(400,720),...pair(754,1075)]},
+ {name:'横3コマ×2段',pts:[...rail(45,545),...rail(575,1075)]},
+ {name:'斜めに展開',pts:[[[45,45],[755,45],[755,310],[45,425]],[[430,390],[755,338],[755,742],[360,742]],[[45,454],[402,394],[332,742],[45,742]],full(772,1075)]}
+];
+let pickedTemplate=-1;
+function setTemplateChoice(idx){
+ pickedTemplate=idx;
+ for(const [i,e] of Array.from($('templateGrid').children).entries())e.setAttribute('aria-pressed',i===idx);
+ const choice=layoutTemplates[idx];
+ $('useTemplate').disabled=!choice;
+ $('templateSummary').textContent=choice?choice.name+' · '+choice.pts.length+'コマ':'テンプレートを選んでください。';
+ $('templateWarning').textContent=(doc.panels.length||draft.length)?'適用すると現在のコマ・吹き出し・各コマの文章が置き換わります。参考画像と全体指定は残り、元に戻すこともできます。':'';
+}
+function openTemplates(){
+ const W=pageW(),H=pageH(),grid=$('templateGrid');grid.replaceChildren();
+ layoutTemplates.forEach(({name,pts},i)=>{
+  const card=button(grid,'',()=>setTemplateChoice(i),'template-card');
+  const svg=node('svg',{viewBox:`0 0 ${W} ${H}`,'aria-hidden':true},card);
+  node('rect',{width:W,height:H,fill:'#fff'},svg);
+  pts.forEach((raw,j)=>{
+   const pp=raw.map(([x,y])=>[x*W/BASE_W,y*H/BASE_H]);
+   node('polygon',{points:polystr(pp),fill:'#edf3f9',stroke:'#1c2940','stroke-width':10},svg);
+   txt(String(j+1),...panelCenter(pp),Math.min(W,H)*.1375,svg,{fill:'#314664'});
+  });
+  make('strong',card,name);make('small',card,pts.length+'コマ');
+ });
+ setTemplateChoice(-1);$('templatesDialog').showModal();
+}
+function applyTemplate(idx){
+ const choice=layoutTemplates[idx];if(!choice)return false;
+ mode='select';selected=null;draft=[];status=choice.name+'を適用しました。コマを選ぶと編集できます。';
+ apply(()=>{doc.panels=choice.pts.map((pts,i)=>({id:uid(),label:String(i+1),pts:pts.map(([x,y])=>[x*pageW()/BASE_W,y*pageH()/BASE_H]),scene:''}));doc.bubbles=[];});
+ return true;
+}
+$('openTemplates').onclick=openTemplates;
+$('closeTemplates').onclick=()=>$('templatesDialog').close();
+$('useTemplate').onclick=()=>{if(applyTemplate(pickedTemplate))$('templatesDialog').close()};
+
+render();
+</script></html>
