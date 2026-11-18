@@ -188,6 +188,8 @@ const uid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)
 function node(tag,props={},parent=art){const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(props))e.setAttribute(k,v);parent.append(e);return e}
 function txt(value,x,y,size,parent=art,attrs={}){node('text',{x,y,'font-size':size,'font-family':'Arial, sans-serif','font-weight':700,'text-anchor':'middle','dominant-baseline':'central',...attrs},parent).textContent=value}
 const list=k=>k==='panel'?doc.panels:doc.bubbles, lookup=(k,id)=>list(k).find(o=>o.id===id), sel=()=>selected&&lookup(selected.kind,selected.id);
+const panelNumberOrder=new Intl.Collator('ja',{numeric:true});
+const orderedPanels=d=>[...d.panels].sort((a,b)=>panelNumberOrder.compare(a.label,b.label));
 const panelMark=x=>/^\d+$/.test(x)&&+x>=1&&+x<=20?String.fromCodePoint(0x245f+Number(x)):x;
 const bubbleMark=x=>/^\d+$/.test(x)&&+x>=1&&+x<=26?String.fromCharCode(64+Number(x)):x;
 const bubbleNext=used=>{for(const a of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')if(!used.has(a))return a;throw Error('吹き出し記号が上限です')};
@@ -367,7 +369,23 @@ function render(){
  else if(!o)make('p',i,'紙面や一覧から編集する項目を選択してください。');
  else{
   const kind=selected.kind, inspector=i;
-  if(mode==='select'&&kind==='panel')renderNudge(inspector);
+  if(mode==='select'&&kind==='panel'){
+   const order=orderedPanels(doc),index=order.indexOf(o);
+   const controls=make('div',inspector);controls.className='row';
+   controls.setAttribute('role','group');controls.setAttribute('aria-label','コマ番号順の入れ替え');
+   for(const [offset,label] of [[-1,'↑ 一つ前のコマと入れ替え'],[1,'↓ 一つ後のコマと入れ替え']]){
+    const other=order[index+offset];
+    const b=button(controls,label,()=>{
+     if(drag||!other)return;
+     status='';
+     apply(()=>{[o.label,other.label]=[other.label,o.label]});
+     const next=$(b.id);
+     (next.disabled?$('swap-panel-'+(-offset)):next).focus();
+    });
+    b.id='swap-panel-'+offset;b.disabled=!other;
+   }
+   renderNudge(inspector);
+  }
   if(mode==='select'&&kind==='bubble')bubbleAppearance(inspector,o);
   if(mode==='select'){
    const p=kind==='panel'?o:lookup('panel',o.panel);
@@ -388,7 +406,7 @@ function render(){
   input.onchange=()=>{const v=input.value.trim().replace(/[Ａ-Ｚａ-ｚ０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).toUpperCase();const peers=list(kind).filter(z=>z.id!==o.id&&(kind==='panel'||z.panel===o.panel));if(!labelOk(v)||(kind==='bubble'&&!/^[A-Z]$/.test(v))||peers.some(z=>kind==='panel'?panelMark(z.label)===panelMark(v):z.label===v)){status=kind==='bubble'?'同じコマ内で重複しない A〜Z を指定してください。':'重複しない半角英数字（1〜8文字）を指定してください。';render();return}status='';apply(()=>o.label=v)};
   field(controlsBody,kind==='panel'?'コマ番号':'吹き出し番号・記号',input);
   if(kind==='bubble'){
-   const p=document.createElement('select');for(const f of doc.panels)p.add(new Option('コマ '+f.label,f.id));p.value=o.panel;p.onchange=()=>{const ids=new Set(doc.bubbles.filter(b=>b!==o&&b.panel===p.value).map(b=>b.label));if(ids.size>=26){status='移動先の吹き出しは A〜Z がすべて使われています。';render();return}apply(()=>{o.panel=p.value;if(ids.has(o.label))o.label=bubbleNext(ids)})};field(controlsBody,'所属コマ',p);
+   const p=document.createElement('select');for(const f of orderedPanels(doc))p.add(new Option('コマ '+f.label,f.id));p.value=o.panel;p.onchange=()=>{const ids=new Set(doc.bubbles.filter(b=>b!==o&&b.panel===p.value).map(b=>b.label));if(ids.size>=26){status='移動先の吹き出しは A〜Z がすべて使われています。';render();return}apply(()=>{o.panel=p.value;if(ids.has(o.label))o.label=bubbleNext(ids)})};field(controlsBody,'所属コマ',p);
   }else{
    const width=document.createElement('input');
    width.type='number';width.min=0;width.max=MAX_BORDER;width.step=1;width.value=borderWidth(o);width.id='panel-border';width.setAttribute('aria-describedby','panel-border-help');
@@ -413,7 +431,7 @@ function render(){
 
  }
  if(!doc.panels.length)make('p',ls,'テンプレートを選ぶか、四角コマ・多角形コマを追加してください。');
- for(const p of doc.panels){const el=button(ls,'コマ '+p.label,()=>choose('panel',p.id),'item');el.setAttribute('aria-pressed',selected?.id===p.id);
+ for(const p of orderedPanels(doc)){const el=button(ls,'コマ '+p.label,()=>choose('panel',p.id),'item');el.setAttribute('aria-pressed',selected?.id===p.id);
  for(const b of doc.bubbles.filter(b=>b.panel===p.id)){const be=button(ls,'吹き出し '+p.label+'-'+b.label,()=>choose('bubble',b.id),'item sub');be.setAttribute('aria-pressed',selected?.id===b.id)}}
  renderPrompt();
 }
@@ -448,7 +466,7 @@ function beginInsert(id){
 }
 function placeInsert(x,y){
  if(mode!=='insert')return false;
- const index=doc.panels.findIndex(p=>p.id===insertAfter);
+ const order=orderedPanels(doc),index=order.findIndex(p=>p.id===insertAfter);
  if(index<0||doc.panels.length>=200){controlMode('select');return false}
  if(!draft.length){draft=[[x,y]];render();return false}
  const [a,b]=draft[0],l=Math.min(x,a),t=Math.min(y,b),r=Math.max(x,a),bot=Math.max(y,b);
@@ -456,7 +474,12 @@ function placeInsert(x,y){
  const p={id:uid(),label:String(index+2),pts:[[l,t],[r,t],[r,bot],[l,bot]],scene:''};
  mode='select';draft=[];insertAfter=null;selected={kind:'panel',id:p.id};
  status='コマを挿入し、一覧順に番号を振り直しました。';
- apply(()=>{doc.panels.splice(index+1,0,p);doc.panels.forEach((panel,j)=>panel.label=String(j+1))});
+ apply(()=>{
+  const anchorIndex=doc.panels.indexOf(order[index]);
+  doc.panels.splice(anchorIndex+1,0,p);
+  order.splice(index+1,0,p);
+  order.forEach((panel,j)=>panel.label=String(j+1));
+ });
  return true;
 }
 function addPanel(pts){if(doc.panels.length>=200){status='1ページのコマは200個までです。';render();return}const p={id:uid(),label:smallest(new Set(doc.panels.map(p=>p.label))),pts};mode='select';draft=[];status='';selected={kind:'panel',id:p.id};apply(()=>doc.panels.push(p))}
@@ -587,7 +610,7 @@ function promptText(d=doc){
  const own=d.overall.trim(), existing=new Set(own.split(/\r?\n/).map(line=>line.trim()));
  const chosen=(d.keywords??[]).filter(k=>k.on&&!existing.has(k.text)).map(k=>k.text);
  parts.push('【全体指定】\n'+([own,...chosen].filter(Boolean).join('\n')||'（指定なし）'));
- const scene=d.panels.map(p=>{
+ const scene=orderedPanels(d).map(p=>{
   const b=d.bubbles.filter(x=>x.panel===p.id);
   const body=(p.scene??'').trim();
   return panelMark(p.label)+'\n'+(borderWidth(p)===0?'枠線なし。このコマには枠線を描かないでください。\n':'')+(body||'空欄')+(b.length?'\n\n'+b.map(x=>{
@@ -674,7 +697,7 @@ function renderPrompt(){
   button(bar,'外す',()=>apply(()=>doc.refs.splice(i,1)),'warn');
  }
  if(!doc.panels.length)make('p',sr,'紙面にコマを作ると、入力欄がここに並びます。');
- for(const p of doc.panels){
+ for(const p of orderedPanels(doc)){
   const row=make('div',sr);row.className='scene-row';make('h3',row,'コマ '+panelMark(p.label));
   sceneField(row,'描写・構図',p,'scene').placeholder='空欄の場合はそのコマを空欄と指定';
   for(const b of doc.bubbles.filter(b=>b.panel===p.id))dialogueFields(row,b,'dialogue');
