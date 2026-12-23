@@ -44,7 +44,7 @@ header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;justif
 .nudge-box h3{margin:0 0 6px;font-size:14px}.nudge-box button{min-width:35px}.nudge-box output{display:block;margin-top:5px;color:var(--soft);font-size:12px;font-variant-numeric:tabular-nums}
 .page-bar{margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}.page-bar select{min-width:115px}
 </style>
-<header><div><h1>コマ割りスタジオ <small>LOCAL / v1.1</small></h1><p>漫画の下描きと画像生成の参照に使える、複数ページ対応のレイアウトエディター。</p></div><div class="row"><button id="load">JSONを開く</button><button id="save">全ページをJSON保存</button><button id="png">① このページのPNG</button><a class="jump" href="#promptStudio">② 参考画像・プロンプト ↓</a><input id="file" type="file" accept=".json,application/json" hidden></div></header>
+<header><div><h1>コマ割りスタジオ <small>LOCAL / v1.2</small></h1><p>漫画の下描きと画像生成の参照に使える、複数ページ対応のレイアウトエディター。</p></div><div class="row"><button id="load">JSONを開く</button><button id="save">全ページをJSON保存</button><button id="png">① このページのPNG</button><a class="jump" href="#promptStudio">② 参考画像・プロンプト ↓</a><input id="file" type="file" accept=".json,application/json" hidden></div></header>
 <div class="toolbar"><nav class="row page-bar" aria-label="ページ操作">
 <strong>ページ</strong><button id="prevPage" type="button" aria-label="前のページ">←</button><select id="pagePicker" aria-label="編集するページ"></select><button id="nextPage" type="button" aria-label="次のページ">→</button><button id="addPage" type="button">＋ ページを追加</button>
 <span id="pageCount" class="dim"></span></nav><div class="row"><button id="openTemplates" class="primary">テンプレートから始める</button><button id="select">選択・編集</button><button id="poly">多角形コマ</button><button id="rect">四角コマを追加</button><button id="bubble">吹き出しを配置</button><button id="closePoly" hidden>コマを確定</button><button id="cancel" hidden>中止</button><button id="undo">元に戻す</button><button id="redo">やり直す</button></div><div class="canvas-bar"><form class="row" id="canvasForm">
@@ -82,13 +82,13 @@ header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;justif
 <output id="promptStatus" aria-live="polite"></output><textarea id="promptOut" aria-label="生成プロンプト" readonly></textarea></section>
 <section><details style="padding:0"><summary>共通ルール（編集可）</summary><textarea id="guideTemplate" aria-label="共通ルール"></textarea><button id="resetGuide">ひな形に戻す</button></details></section></div></div>
 </section>
-<details><summary>使い方・ショートカット</summary><p>多角形コマは頂点を3つ以上クリックし「コマを確定」。コマを選び、「サイズ変更」で四隅をドラッグして縦横を調整するか、「頂点編集」で個々の頂点をドラッグします。吹き出しはコマの内側をクリックして配置し、右下の点でサイズを調整できます。</p><p>Enter：多角形を確定 / Esc：中止 / Delete：選択を削除 / Ctrl・⌘ + Z：取り消し（Shift併用でやり直し）。作業を続ける場合はJSONを保存してください。</p></details>
+<details><summary>使い方・ショートカット</summary><p>番号をドラッグすると番号だけが移動します。隠れた場合はコマ一覧から「番号位置を調整」を選びます。丸い吹き出しは「続きを追加」で連結できます。「心の叫び」は配置後に効果線の強さを選べます。</p><p>多角形コマは頂点を3つ以上クリックし「コマを確定」。コマを選び、「サイズ変更」で四隅をドラッグして縦横を調整するか、「頂点編集」で個々の頂点をドラッグします。吹き出しはコマの内側をクリックして配置し、右下の点でサイズを調整できます。</p><p>Enter：多角形を確定 / Esc：中止 / Delete：選択を削除 / Ctrl・⌘ + Z：取り消し（Shift併用でやり直し）。作業を続ける場合はJSONを保存してください。</p></details>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), BASE_W=800,BASE_H=1120, ns='http://www.w3.org/2000/svg';
 const paper=$('paper'), art=$('art'), overlay=$('overlay');
 const clone=o=>o?.refs?{...o,panels:o.panels.map(p=>({...p,pts:p.pts.map(v=>v.slice())})),bubbles:o.bubbles.map(b=>({...b})),refs:o.refs.map(r=>({...r})),keywords:o.keywords?.map(k=>({...k}))}:JSON.parse(JSON.stringify(o)), clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), labelOk=x=>typeof x==='string'&&/^[0-9A-Za-z]{1,8}$/.test(x);
-const shapes={oval:'丸',round:'角丸',burst:'叫び',square:'四角',cloud:'雲',capsule:'カプセル',diamond:'ひし形'};
+const shapes={oval:'丸',round:'角丸',burst:'叫び',square:'四角',cloud:'雲',capsule:'カプセル',diamond:'ひし形',innerCry:'心の叫び'};
 const tails={nw:'左上',sw:'左下',ne:'右上',se:'右下',none:'なし'};
 const tailStyles={triangle:'三角形',dots:'丸3つ（○〇〇）',line:'線1本'};
 const tailOf=b=>b.tail??'sw', tailStyleOf=b=>Object.hasOwn(tailStyles,b.tailStyle)?b.tailStyle:'triangle', angleOf=b=>b.angle??0;
@@ -106,7 +106,7 @@ const defaultKeywords=()=>[
  ['mono','モノクロ漫画。色の表現は黒塗りのベタとスクリーントーンのみ。'],
  ['vertical','セリフは縦書き。']
 ].map(([id,text])=>({id,text,on:false}));
-const fresh=()=>({version:2,canvasW:1600,canvasH:2240,panels:[],bubbles:[],refs:[],overall:'',keywords:defaultKeywords(),template:null});
+const fresh=()=>({version:3,canvasW:1600,canvasH:2240,panels:[],bubbles:[],refs:[],overall:'',keywords:defaultKeywords(),template:null});
 let doc=fresh(), selected=null, mode='select', draft=[], drag=null, before=[], after=[], status='', shape='oval', panelEdit='size', insertAfter=null;
 let sceneFields=new Map(), geometryOpen=false, canvasNotice='', nudgeMode='move';
 let nudgeReadout=null;
@@ -114,7 +114,7 @@ const MAX_PAGES=30, MAX_PROJECT_BYTES=128*1024*1024;
 let pages=[], currentPage=0;
 function stashPage(){pages[currentPage]={doc,before,after}}
 function resetPageView(){
- selected=null;mode='select';draft=[];insertAfter=null;status='';canvasNotice='';geometryOpen=false;
+ selected=null;mode='select';draft=[];insertAfter=null;status='';canvasNotice='';geometryOpen=false;moveChain=null;
 }
 function openPage(index){
  if(drag||index===currentPage||!pages[index])return false;
@@ -142,10 +142,10 @@ function pageControls(){
  $('pageCount').textContent='全 '+n+' ページ · PNGとプロンプトは表示中のページ';
 }
 function projectData(){
- stashPage();return {version:3,currentPage,pages:pages.map(p=>p.doc)};
+ stashPage();return {version:4,currentPage,pages:pages.map(p=>p.doc)};
 }
 function validateProject(input){
- if(input?.version!==3)return {currentPage:0,pages:[validate(input)]};
+ if(input?.version!==4&&!(input?.version===3&&Array.isArray(input.pages)))return {currentPage:0,pages:[validate(input)]};
  if(!Array.isArray(input.pages)||input.pages.length<1||input.pages.length>MAX_PAGES||!Number.isInteger(input.currentPage)||input.currentPage<0||input.currentPage>=input.pages.length)throw Error();
  return {currentPage:input.currentPage,pages:input.pages.map(validate)};
 }
@@ -248,7 +248,7 @@ function nudgePanel(key,resize,step=1){
   const x=clamp(dx,-l,pageW()-r),y=clamp(dy,-t,pageH()-b);
   if(x||y)p.pts=p.pts.map(([a,b])=>[clamp(a+x,0,pageW()),clamp(b+y,0,pageH())]);
  }
- saveStep(old);$('undo').disabled=!before.length;$('redo').disabled=!after.length;
+ commitEdit(old);$('undo').disabled=!before.length;$('redo').disabled=!after.length;
  draw();updateNudgeReadout();
  return true;
 }
@@ -274,13 +274,169 @@ function renderNudge(parent){
 }
 function smallest(used){let i=1;while(used.has(String(i)))i++;return String(i)}
 function saveStep(old){if(JSON.stringify({...old,refs:old.refs.map(({data,...r})=>r)})!==JSON.stringify({...doc,refs:doc.refs.map(({data,...r})=>r)})||old.refs.some((r,i)=>r.data!==doc.refs[i]?.data)){before.push(old);if(before.length>80)before.shift();after=[]}}
-function apply(fn){const old=clone(doc);fn();saveStep(old);render()}
+function commitEdit(old){
+ for(const items of batches(doc.bubbles)){
+  if(!items[0].chain)continue;
+  if(!connected(items)||!visibleTail(items,owner(items))){
+   doc=old;if(!sel())selected=null;canvasNotice='';status='連結を保てません。丸を少し重ね、記号としっぽが隠れないよう調整してください。';return;
+  }
+ }
+ for(const p of doc.panels)if(p.badgePos&&!fitsBadge(p,...badgePoint(p))){
+  delete p.badgePos;status='番号がコマをはみ出すため自動位置に戻しました。';
+ }
+ saveStep(old);
+}
+function apply(fn){const old=clone(doc);fn();commitEdit(old);render()}
 function undo(back){const from=back?before:after,to=back?after:before;if(drag||!from.length)return;canvasNotice='';to.push(clone(doc));doc=from.pop();selected=null;mode='select';draft=[];render()}
 function controlMode(m){mode=m;draft=[];insertAfter=null;status='';render()}
 function group(kind,id){return node('g',{'data-kind':kind,'data-id':id})}
+
+// 番号はコマの外接矩形に対する比率で保持する。
+function badgePoint(p){
+ if(!p.badgePos)return panelCenter(p.pts);
+ const [l,t,r,b]=bounds(p.pts);
+ return [l+(r-l)*p.badgePos.u,t+(b-t)*p.badgePos.v];
+}
+function fitsBadge(p,x,y){
+ const a=Math.max(39,panelMark(p.label).length*15+15)/2;
+ const inside=(u,v)=>u>x-a&&u<x+a&&v>y-16&&v<y+16;
+ if(![x-a,x+a].every(u=>[y-16,y+16].every(v=>contains(p.pts,u,v))))return false;
+ return !p.pts.some(([u,v],i)=>{
+  const [s,t]=p.pts[(i+1)%p.pts.length];
+  return inside(u,v)||[x-a,x+a].some(k=>(u<k)!==(s<k)&&Math.abs(v+(t-v)*(k-u)/(s-u)-y)<16);
+ });
+}
+function placeBadge(p,x,y){
+ if(!fitsBadge(p,x,y))return false;
+ const [l,t,r,b]=bounds(p.pts);
+ p.badgePos={u:(x-l)/(r-l),v:(y-t)/(b-t)};
+ return true;
+}
+function flash(b,g){
+ const strong=b.intensity==='strong', a=b.w/2,c=b.h/2;
+ const count=Math.round(clamp(Math.min(a,c)/44,.45,1)*(strong?144:88));
+ const point=(angle,r)=>[b.x+a*r*Math.cos(angle),b.y+c*r*Math.sin(angle)].map(v=>v.toFixed(2)).join(' ');
+ // 固定シード。再描画時も同じ線を生成する。
+ let seed=23,path='';
+ const random=()=> (seed=seed*16807%2147483647)/2147483647;
+ for(let i=0;i<count;i++){
+  const t=2*Math.PI*(i+.35*random())/count;
+  const outer=1-random()*(strong ? .19:.12),inner=(strong ? .51:.70)+random()*.10;
+  const width=(.55+random()*(strong?1.65:1))/count;
+  path+='M'+point(t,outer)+'L'+point(t-width,.5*(inner+outer))+'L'+point(t,inner)+'L'+point(t+width,.5*(inner+outer))+'Z';
+ }
+ node('ellipse',{cx:b.x,cy:b.y,rx:a,ry:c,fill:'transparent'},g);
+ node('ellipse',{cx:b.x,cy:b.y,rx:a*(strong ? .62:.81),ry:c*(strong ? .62:.81),fill:'white'},g);
+ node('path',{d:path,fill:'#121b29','data-flash':b.intensity},g);
+}
+// 連結順と所属は各吹き出しに保存。しっぽを持つ要素は常に1つ。
+function members(b,d=doc){
+ return b.chain?d.bubbles.filter(v=>v.chain===b.chain).sort((x,y)=>x.rank-y.rank):[b];
+}
+const owner=items=>items.find(v=>tailOf(v)!=='none');
+function batches(items){
+ const result=[],map=new Map();
+ for(const b of items){
+  if(!b.chain){result.push([b]);continue}
+  if(!map.has(b.chain)){const group=[];map.set(b.chain,group);result.push(group)}
+  map.get(b.chain).push(b);
+ }
+ for(const group of map.values())group.sort((a,b)=>a.rank-b.rank);
+ return result;
+}
+function ellipseDistance(b,x,y){
+ const [u,v]=localDelta(x-b.x,y-b.y,angleOf(b));
+ return Math.hypot(2*u/b.w,2*v/b.h);
+}
+function connected(items){
+ // 中心を結ぶ線上で、回転楕円に十分な重なりがあることを確認。
+ const seen=new Set([items[0]]);
+ for(const a of seen)for(const b of items){
+  if(!seen.has(b)&&1/ellipseDistance(a,b.x,b.y)+1/ellipseDistance(b,a.x,a.y)>1.04)seen.add(b);
+ }
+ return seen.size===items.length&&items.every((a,i)=>items.slice(i+1).every(b=>Math.hypot(a.x-b.x,a.y-b.y)>24&&Math.max(ellipseDistance(a,b.x,b.y),ellipseDistance(b,a.x,a.y))>1));
+}
+function visibleTail(items,b){
+ const tail=tailOf(b), x=b.w*(tail.endsWith('w')?-.33:.33);
+ const y=(b.h/2+Math.min(22,b.h*.46))*(tail.startsWith('n')?-1:1);
+ const [dx,dy]=localDelta(x,y,-angleOf(b));
+ return items.every(v=>v===b||ellipseDistance(v,b.x+dx,b.y+dy)>1.04);
+}
+function assignTail(items,target,source){
+ const direction=tailOf(source),style=tailStyleOf(source);
+ for(const v of items)v.tail='none';
+ target.tailStyle=style;
+ for(const dir of [direction,'sw','se','nw','ne']){
+  if(dir==='none')continue;
+  target.tail=dir;
+  if(visibleTail(items,target))break;
+ }
+}
+function unlink(items){
+ for(const b of items){delete b.chain;delete b.rank}
+}
+function appendBubble(o,existing){
+ const items=members(o),last=items.at(-1), peers=doc.bubbles.filter(b=>b.panel===o.panel);
+ const fail=message=>{status=message;render()};
+ if(!existing&&(peers.length>=26||doc.bubbles.length>=500))return fail('吹き出しの上限です（コマ26個・ページ500個）。');
+ if(existing?.speaker?.trim()&&o.speaker?.trim()&&existing.speaker.trim()!==o.speaker.trim())return fail('同じ話者の吹き出しを選んでください。');
+ const next=existing||{...last,id:uid(),label:bubbleNext(new Set(peers.map(b=>b.label))),dialogue:''};
+ const all=[...items,next],panel=lookup('panel',o.panel);
+ if(!existing){
+  const candidates=[];
+  for(const scale of [.82,.7,.56])for(const deg of [135,90,180,45,0,-45,-90,-135]){
+   const t=deg*Math.PI/180;
+   const [dx,dy]=localDelta(last.w*scale*Math.cos(t),last.h*scale*Math.sin(t),-angleOf(last));
+   const x=last.x+dx,y=last.y+dy;
+   if(x<next.w/2||x>pageW()-next.w/2||y<next.h/2||y>pageH()-24-next.h/2)continue;
+   const trial={...next,x,y};
+   if(!contains(panel.pts,x,y)||!connected([...items,trial]))continue;
+   const clearance=Math.min(...doc.bubbles.filter(b=>b!==last).map(b=>ellipseDistance(b,x,y)));
+   candidates.push({x,y,score:Math.min(2,clearance)});
+  }
+  if(!candidates.length)return fail('追加の余白がありません。吹き出しを小さくしてください。');
+  const {x,y}=candidates.sort((a,b)=>b.score-a.score)[0];
+  next.x=x;next.y=y;
+ }
+ if(!connected(all))return fail('記号が重ならないよう、丸の縁を少し重ねてから連結してください。');
+ status='';
+ apply(()=>{
+  if(!existing)doc.bubbles.push(next);
+  const chain=o.chain||uid(),speaker=o.speaker?.trim()?o.speaker:next.speaker||'';
+  all.forEach((b,rank)=>Object.assign(b,{chain,rank,speaker}));
+  assignTail(all,next,owner(items)||last);
+  selected={kind:'bubble',id:next.id};
+ });
+ $('quickEdit')?.querySelector('textarea')?.focus({preventScroll:true});
+}
+function chainControls(parent,o){
+ const items=members(o),box=make('div',parent);box.className='nudge-box';
+ make('h3',box,'連結　'+items.map(b=>b.label).join(' → '));
+ const row=make('div',box);row.className='row';
+ button(row,'続きを追加',()=>appendBubble(o));
+ const others=doc.bubbles.filter(b=>b.panel===o.panel&&b.shape==='oval'&&!b.chain&&b!==o);
+ if(others.length){
+  const select=make('select',box);
+  select.add(new Option('既存と連結（丸を重ねて選択）',''));
+  for(const b of others)select.add(new Option(b.label+' を末尾に連結',b.id));
+  select.onchange=()=>{if(select.selectedIndex)appendBubble(o,others[select.selectedIndex-1])};
+ }
+ if(!o.chain)return;
+ make('p',box,'話者は共通です。重なりを保って移動してください。').className='dim';
+ const move=button(row,'まとめて移動',()=>{moveChain=moveChain===o.chain?null:o.chain;render()});
+ move.setAttribute('aria-pressed',moveChain===o.chain);
+ const controls=make('div',box);controls.className='row';
+ for(const [text,step] of [['読み順を前へ',-1],['読み順を後へ',1]]){
+  const other=items[o.rank+step];
+  button(controls,text,()=>apply(()=>{[o.rank,other.rank]=[other.rank,o.rank]})).disabled=!other;
+ }
+ if(owner(items)!==o)button(controls,'ここにしっぽを移す',()=>apply(()=>assignTail(items,o,owner(items))));
+ button(controls,'連結解除',()=>apply(()=>unlink(items)));
+}
+let moveChain=null;
 function badge(s,x,y,parent){
  const width=Math.max(39,s.length*15+15);
- node('rect',{x:x-width/2,y:y-16,width,height:32,rx:6,fill:'#14243a'},parent);
+ node('rect',{'data-badge':'',cursor:'move',x:x-width/2,y:y-16,width,height:32,rx:6,fill:'#14243a'},parent);
  txt(s,x,y,21,parent,{fill:'#fff','pointer-events':'none'});
 }
 function bubblePath(b,g){
@@ -302,6 +458,7 @@ function bubblePath(b,g){
    node('line',{...attrs,x1:x+sx*a*.2,y1:y+sy*c*.45,x2:B[0],y2:B[1],stroke:common.stroke,'stroke-width':3,'stroke-linecap':'round'},g);
   }else node('path',{...common,...attrs,d:`M ${A.join(' ')} L ${B.join(' ')} L ${C.join(' ')} Z`},g);
  }
+ if(b.shape==='innerCry')return flash(b,g);
  if(b.shape==='round'||b.shape==='square'||b.shape==='capsule'){
   const rx=b.shape==='square'?0:b.shape==='capsule'?Math.min(a,c):Math.min(22,h/4);
   node('rect',{...common,x:x-a,y:y-c,width:w,height:h,rx},g);
@@ -327,8 +484,23 @@ function draw(){
   node('polygon',{points:polystr(p.pts),fill:width===0?'transparent':'#fafafa',stroke:width===0?'none':'#121b29','stroke-width':width,'stroke-linejoin':'round'},g);
   if(width===0)node('polygon',{points:polystr(p.pts),fill:'none',stroke:'#778ba1','stroke-width':2,'stroke-dasharray':'9 7','pointer-events':'none','data-border-guide':''},overlay);
  }
- for(const p of doc.panels)badge(panelMark(p.label),...panelCenter(p.pts),group('panel',p.id));
- for(const b of doc.bubbles){const g=group('bubble',b.id),outline=node('g',{transform:bubbleTransform(b)},g);bubblePath(b,outline);txt(bubbleMark(b.label),b.x,b.y,Math.max(9,Math.min(25,(b.w-14)/(bubbleMark(b.label).length*.62))),g,{'pointer-events':'none',fill:'#14243a'})}
+ for(const p of doc.panels)badge(panelMark(p.label),...badgePoint(p),group('panel',p.id));
+ for(const items of batches(doc.bubbles)){
+  if(items.length===1){
+   const b=items[0],g=group('bubble',b.id);
+   bubblePath(b,node('g',{transform:bubbleTransform(b)},g));
+  }else{
+   // 全外周の描画後に内側を白で重ね、交差部分の線を消す。
+   for(const b of items){
+    const g=node('g',{transform:bubbleTransform(b)},group('bubble',b.id));
+    bubblePath(b,g);
+    g.lastChild.setAttribute('stroke-width',8);
+   }
+   for(const b of items)node('ellipse',{transform:bubbleTransform(b),cx:b.x,cy:b.y,rx:b.w/2,ry:b.h/2,fill:'white'},group('bubble',b.id));
+  }
+  for(const b of items)txt(bubbleMark(b.label),b.x,b.y,Math.max(9,Math.min(b.shape==='innerCry'?b.h*.44:25,25,(b.w-14)/(bubbleMark(b.label).length*.62))),group('bubble',b.id),{fill:'#14243a'});
+ }
+ if((mode==='badge'||drag?.h==='badge')&&sel())badge(panelMark(sel().label),...badgePoint(sel()),overlay);
  const o=sel();
  if(o&&mode==='select'){
   if(selected.kind==='panel'){
@@ -360,12 +532,12 @@ function render(){
  $('undo').disabled=!before.length;$('redo').disabled=!after.length;
  sceneFields=new Map();nudgeReadout=null;
  const anchor=lookup('panel',insertAfter);
- const hints={insert:anchor?`コマ ${panelMark(anchor.label)} の次に四角コマを挿入します。すべてのコマ番号が一覧順に振り直されます。${draft.length?' 反対側の角をクリック。':' 最初の角をクリック。'}`:'挿入を中止してコマを選び直してください。',select:'コマや吹き出しをクリックして選択。ドラッグで移動できます。',poly:`紙面をクリックして頂点を追加：${draft.length}点。3点以上で確定。`,bubble:'吹き出しを置きたいコマの内側をクリック。'};
+ const hints={badge:'番号を置く位置をクリック。Escで中止。',insert:anchor?`コマ ${panelMark(anchor.label)} の次に四角コマを挿入します。すべてのコマ番号が一覧順に振り直されます。${draft.length?' 反対側の角をクリック。':' 最初の角をクリック。'}`:'挿入を中止してコマを選び直してください。',select:'コマや吹き出しをクリックして選択。ドラッグで移動できます。',poly:`紙面をクリックして頂点を追加：${draft.length}点。3点以上で確定。`,bubble:'吹き出しを置きたいコマの内側をクリック。'};
  $('hint').textContent=status||hints[mode];
  const i=$('inspector'), ls=$('layers'), o=sel();i.replaceChildren();ls.replaceChildren();
  if(mode==='bubble'){
   const s=document.createElement('select');for(const [k,v] of Object.entries(shapes))s.add(new Option(v,k));s.value=shape;s.onchange=()=>shape=s.value;field(i,'吹き出しの形',s);
- }else if(mode==='insert')make('p',i,'紙面で対角の2点をクリックしてください。配置が確定するまで、番号は変わりません。');
+ }else if(mode==='badge')make('p',i,'番号全体が入る場所をクリックしてください。');else if(mode==='insert')make('p',i,'紙面で対角の2点をクリックしてください。配置が確定するまで、番号は変わりません。');
  else if(!o)make('p',i,'紙面や一覧から編集する項目を選択してください。');
  else{
   const kind=selected.kind, inspector=i;
@@ -384,6 +556,9 @@ function render(){
     });
     b.id='swap-panel-'+offset;b.disabled=!other;
    }
+   const badgeRow=make('div',inspector);badgeRow.className='row';
+   button(badgeRow,'番号位置を調整',()=>controlMode('badge'));
+   button(badgeRow,'中央に戻す',()=>apply(()=>{delete o.badgePos})).disabled=!o.badgePos;
    renderNudge(inspector);
   }
   if(mode==='select'&&kind==='bubble')bubbleAppearance(inspector,o);
@@ -393,7 +568,7 @@ function render(){
     const quick=make('div',inspector);quick.id='quickEdit';quick.className='quick-edit';
     make('h3',quick,'コマ '+panelMark(p.label)+(kind==='bubble'?' · 吹き出し '+bubbleMark(o.label):' の内容'));
     if(kind==='panel')sceneField(quick,'描写・構図',p,'scene');
-    const bubbles=kind==='panel'?doc.bubbles.filter(b=>b.panel===p.id):[o];
+    const bubbles=kind==='panel'?batches(doc.bubbles.filter(b=>b.panel===p.id)).flat():[o];
     for(const b of bubbles)dialogueFields(quick,b,'quick-dialogue');
     if(kind==='bubble')button(quick,'所属コマの内容を編集',()=>choose('panel',p.id));
    }
@@ -406,7 +581,7 @@ function render(){
   input.onchange=()=>{const v=input.value.trim().replace(/[Ａ-Ｚａ-ｚ０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).toUpperCase();const peers=list(kind).filter(z=>z.id!==o.id&&(kind==='panel'||z.panel===o.panel));if(!labelOk(v)||(kind==='bubble'&&!/^[A-Z]$/.test(v))||peers.some(z=>kind==='panel'?panelMark(z.label)===panelMark(v):z.label===v)){status=kind==='bubble'?'同じコマ内で重複しない A〜Z を指定してください。':'重複しない半角英数字（1〜8文字）を指定してください。';render();return}status='';apply(()=>o.label=v)};
   field(controlsBody,kind==='panel'?'コマ番号':'吹き出し番号・記号',input);
   if(kind==='bubble'){
-   const p=document.createElement('select');for(const f of orderedPanels(doc))p.add(new Option('コマ '+f.label,f.id));p.value=o.panel;p.onchange=()=>{const ids=new Set(doc.bubbles.filter(b=>b!==o&&b.panel===p.value).map(b=>b.label));if(ids.size>=26){status='移動先の吹き出しは A〜Z がすべて使われています。';render();return}apply(()=>{o.panel=p.value;if(ids.has(o.label))o.label=bubbleNext(ids)})};field(controlsBody,'所属コマ',p);
+   const p=document.createElement('select');for(const f of orderedPanels(doc))p.add(new Option('コマ '+f.label,f.id));p.value=o.panel;p.onchange=()=>{const ids=new Set(doc.bubbles.filter(b=>b!==o&&b.panel===p.value).map(b=>b.label));if(ids.size>=26){status='移動先の吹き出しは A〜Z がすべて使われています。';render();return}apply(()=>{o.panel=p.value;if(ids.has(o.label))o.label=bubbleNext(ids)})};p.disabled=!!o.chain;field(controlsBody,'所属コマ',p);
   }else{
    const width=document.createElement('input');
    width.type='number';width.min=0;width.max=MAX_BORDER;width.step=1;width.value=borderWidth(o);width.id='panel-border';width.setAttribute('aria-describedby','panel-border-help');
@@ -440,10 +615,22 @@ function bubbleAppearance(parent,o){
  make('h3',box,'吹き出しの形・しっぽ・回転');
  const shapeInput=document.createElement('select');
  for(const [k,v] of Object.entries(shapes))shapeInput.add(new Option(v,k));
- shapeInput.value=o.shape;shapeInput.onchange=()=>apply(()=>o.shape=shapeInput.value);
+ shapeInput.disabled=!!o.chain;
+ shapeInput.value=o.shape;shapeInput.onchange=()=>apply(()=>{
+  o.shape=shapeInput.value;
+  if(o.shape==='innerCry'){o.tail='none';o.intensity??='standard'}
+ });
  field(box,'吹き出しの形',shapeInput);
+ if(o.shape==='innerCry'){
+  const intensity=document.createElement('select');
+  intensity.add(new Option('標準','standard'));intensity.add(new Option('強め','strong'));
+  intensity.value=o.intensity??'standard';intensity.onchange=()=>apply(()=>o.intensity=intensity.value);
+  field(box,'効果線の強さ',intensity);
+ }
+ if(o.shape==='oval')chainControls(parent,o);
+ if(o.shape!=='innerCry'&&(!o.chain||tailOf(o)!=='none')){
  const tailInput=document.createElement('select');
- for(const [k,v] of Object.entries(tails))tailInput.add(new Option(v,k));
+ for(const [k,v] of Object.entries(tails))if(!o.chain||k!=="none")tailInput.add(new Option(v,k));
  tailInput.value=tailOf(o);tailInput.onchange=()=>apply(()=>o.tail=tailInput.value);
  field(box,'しっぽの位置（回転前の向き）',tailInput);
  const tailStyleInput=document.createElement('select');
@@ -451,6 +638,7 @@ function bubbleAppearance(parent,o){
  tailStyleInput.value=tailStyleOf(o);tailStyleInput.disabled=tailOf(o)==='none';
  tailStyleInput.onchange=()=>apply(()=>o.tailStyle=tailStyleInput.value);
  field(box,'しっぽの形',tailStyleInput);
+ }
  const angle=document.createElement('input');angle.type='number';angle.min=-180;angle.max=180;angle.step=1;angle.value=angleOf(o);
  angle.onchange=()=>{const n=angle.valueAsNumber;if(Number.isInteger(n)&&n>=-180&&n<=180)apply(()=>o.angle=n);else angle.value=angleOf(o)};
  field(box,'回転角度（°）',angle);
@@ -484,22 +672,37 @@ function placeInsert(x,y){
 }
 function addPanel(pts){if(doc.panels.length>=200){status='1ページのコマは200個までです。';render();return}const p={id:uid(),label:smallest(new Set(doc.panels.map(p=>p.label))),pts};mode='select';draft=[];status='';selected={kind:'panel',id:p.id};apply(()=>doc.panels.push(p))}
 function closePoly(){if(mode!=='poly'||draft.length<3)return;const a=Math.abs(draft.reduce((s,[x,y],i)=>{const [u,v]=draft[(i+1)%draft.length];return s+x*v-y*u},0));if(a<80){status='面積のある多角形にしてください。';render();return}addPanel(draft.slice())}
-function remove(){if(!sel())return;const {kind,id}=selected;selected=null;status='';apply(()=>{if(kind==='panel'){doc.panels=doc.panels.filter(p=>p.id!==id);doc.bubbles=doc.bubbles.filter(b=>b.panel!==id)}else doc.bubbles=doc.bubbles.filter(b=>b.id!==id)})}
+function remove(){if(!sel())return;const {kind,id}=selected;selected=null;status='';apply(()=>{if(kind==='panel'){doc.panels=doc.panels.filter(p=>p.id!==id);doc.bubbles=doc.bubbles.filter(b=>b.panel!==id)}else{
+ const b=lookup('bubble',id),rest=members(b).filter(v=>v!==b);
+ if(rest.length){
+  if(tailOf(b)!=='none')assignTail(rest,rest.at(-1),b);
+  if(rest.length===1||!connected(rest)||!visibleTail(rest,owner(rest))){
+   unlink(rest);status='残りの吹き出しの連結を解除しました。';
+  }else rest.forEach((v,i)=>v.rank=i);
+ }
+ doc.bubbles=doc.bubbles.filter(v=>v!==b);
+ }})}
 function pt(e){const W=pageW(),H=pageH(), p=paper.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(paper.getScreenCTM().inverse());return [clamp(Math.round(q.x),0,W),clamp(Math.round(q.y),0,H)]}
 paper.addEventListener('pointerdown',e=>{
  if(e.button!==0||drag)return;
  if(document.activeElement.matches('#inspector input:not([type=text])'))document.activeElement.blur();
  const [x,y]=pt(e),W=pageW(),H=pageH();status='';
+ if(mode==='badge'){
+  const p=sel();
+  if(p&&fitsBadge(p,x,y)){mode='select';apply(()=>placeBadge(p,x,y))}
+  else{status='番号全体が収まる位置を選んでください。';render()}
+  return;
+ }
  if(mode==='insert'){placeInsert(x,y);return}
  if(mode==='poly'){if(draft.length<3||Math.hypot(x-draft[0][0],y-draft[0][1])>15){if(draft.length<100)draft.push([x,y]);render()}else closePoly();return}
  if(mode==='bubble'){
   if(doc.bubbles.length>=500){status='1ページの吹き出しは500個までです。';render();return}
   const p=[...doc.panels].reverse().find(p=>contains(p.pts,x,y));if(!p){status='コマの内側をクリックしてください。';render();return}
   if(doc.bubbles.filter(b=>b.panel===p.id).length>=26){status='1コマの吹き出しは A〜Z の26個までです。';render();return}
-  const b={id:uid(),panel:p.id,label:bubbleNext(new Set(doc.bubbles.filter(b=>b.panel===p.id).map(b=>b.label))),shape,tail:'sw',tailStyle:'triangle',angle:0,x:clamp(x,80,W-80),y:clamp(y,55,H-80),w:150,h:90};
+  const b={id:uid(),panel:p.id,label:bubbleNext(new Set(doc.bubbles.filter(b=>b.panel===p.id).map(b=>b.label))),shape,intensity:'standard',tail:shape==='innerCry'?'none':'sw',tailStyle:'triangle',angle:0,x:clamp(x,80,W-80),y:clamp(y,55,H-80),w:150,h:90};
   selected={kind:'bubble',id:b.id};mode='select';apply(()=>doc.bubbles.push(b));return;
  }
- const h=e.target.getAttribute('data-handle'), g=e.target.closest('[data-kind]');
+ const h=e.target.hasAttribute('data-badge')?'badge':e.target.getAttribute('data-handle'), g=e.target.closest('[data-kind]');
  if(h===null&&!g){selected=null;render();return}
  if(g)selected={kind:g.dataset.kind,id:g.dataset.id};
  paper.focus?.({preventScroll:true});
@@ -511,7 +714,11 @@ paper.addEventListener('pointermove',e=>{
  if(!drag||drag.pointer!==e.pointerId)return;
  const W=pageW(),H=pageH(), [x,y]=pt(e), d=drag, s=d.start, o=sel();if(!o)return;
  if(d.kind==='panel'){
-  if(d.h?.startsWith('size-'))o.pts=resizePanel(s.pts,d.h.slice(5),x-d.x,y-d.y);
+  if(d.h==='badge'){
+   const [u,v]=badgePoint(s);
+   status=placeBadge(o,u+x-d.x,v+y-d.y)?'':'番号全体が入る位置まで移動してください。';
+   $('hint').textContent=status||'番号位置を調整中';
+  }else if(d.h?.startsWith('size-'))o.pts=resizePanel(s.pts,d.h.slice(5),x-d.x,y-d.y);
   else if(d.h!==null)o.pts[Number(d.h)]=[x,y];else{
   const xx=s.pts.map(p=>p[0]), yy=s.pts.map(p=>p[1]);
   const dx=clamp(x-d.x,-Math.min(...xx),W-Math.max(...xx)),dy=clamp(y-d.y,-Math.min(...yy),H-Math.max(...yy));
@@ -519,10 +726,15 @@ paper.addEventListener('pointermove',e=>{
  }}else if(d.h==='size'){
   const [dx,dy]=localDelta(x-d.x,y-d.y,angleOf(s));
   o.w=clamp(s.w+2*dx,40,2*Math.min(o.x,W-o.x));o.h=clamp(s.h+2*dy,32,2*Math.min(o.y,H-o.y-24));
+ }else if(s.chain&&s.chain===moveChain){
+  const items=members(s,d.old);
+  const dx=clamp(x-d.x,Math.max(...items.map(b=>b.w/2-b.x)),Math.min(...items.map(b=>W-b.w/2-b.x)));
+  const dy=clamp(y-d.y,Math.max(...items.map(b=>b.h/2-b.y)),Math.min(...items.map(b=>H-24-b.h/2-b.y)));
+  for(const b of items)Object.assign(lookup('bubble',b.id),{x:b.x+dx,y:b.y+dy});
  }else{o.x=clamp(s.x+x-d.x,s.w/2,W-s.w/2);o.y=clamp(s.y+y-d.y,s.h/2,H-s.h/2-24)}
  draw();updateNudgeReadout();
 });
-function finish(e,abort){if(!drag||drag.pointer!==e.pointerId)return;const d=drag;drag=null;if(abort)doc=d.old;else saveStep(d.old);render()}
+function finish(e,abort){if(!drag||drag.pointer!==e.pointerId)return;const d=drag;drag=null;if(abort)doc=d.old;else commitEdit(d.old);render()}
 paper.addEventListener('pointerup',e=>finish(e,false));paper.addEventListener('pointercancel',e=>finish(e,true));paper.addEventListener('lostpointercapture',e=>finish(e,true));
 $('select').onclick=()=>controlMode('select');$('poly').onclick=()=>controlMode('poly');$('bubble').onclick=()=>controlMode('bubble');
 $('rect').onclick=()=>{const j=doc.panels.length%9,x=32+(j%3)*250,y=42+Math.floor(j/3)*340;addPanel([[x,y],[x+226,y],[x+226,y+300],[x,y+300]].map(([a,b])=>[a*pageW()/BASE_W,b*pageH()/BASE_H]))};
@@ -534,12 +746,12 @@ window.addEventListener('keydown',e=>{if($('templatesDialog').open)return;if(e.t
  }
  if(e.target.matches('button')&&e.key==='Enter')return;
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo(!e.shiftKey)}
- else if(e.key==='Escape')controlMode('select');else if(e.key==='Enter'&&mode==='poly'){e.preventDefault();closePoly()}else if(e.key==='Delete'&&mode==='select'&&sel())remove()});
+ else if(e.key==='Escape'){if(drag)finish({pointerId:drag.pointer},true);controlMode('select')}else if(e.key==='Enter'&&mode==='poly'){e.preventDefault();closePoly()}else if(e.key==='Delete'&&mode==='select'&&sel())remove()});
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}
 $('save').onclick=()=>{
  const blob=new Blob([JSON.stringify(projectData())],{type:'application/json'});
  if(blob.size>MAX_PROJECT_BYTES){status='JSONが128 MBを超えています。参考画像を減らしてから保存してください。';render();return}
- download(blob,'komawari-project.json');
+ download(blob,'komawari-project.json');$('hint').textContent='保存したJSONはv1.2以降で開いてください。';
 };
 $('load').onclick=()=>$('file').click();
 $('canvasForm').onsubmit=e=>{e.preventDefault();changeCanvas($('canvasW').valueAsNumber,$('canvasH').valueAsNumber)};
@@ -547,16 +759,16 @@ $('portrait').onclick=()=>changeCanvas(1600,2240);
 $('landscape').onclick=()=>changeCanvas(2240,1600);
 const inRange=(v,max)=>Number.isFinite(v)&&v>=0&&v<=max;
 function validate(d){
- if(![1,2].includes(d?.version)||!Array.isArray(d.panels)||!Array.isArray(d.bubbles)||d.panels.length>200||d.bubbles.length>500)throw Error();
+ if(![1,2,3].includes(d?.version)||!Array.isArray(d.panels)||!Array.isArray(d.bubbles)||d.panels.length>200||d.bubbles.length>500)throw Error();
  const canvasW=d.canvasW===undefined?1600:d.canvasW,canvasH=d.canvasH===undefined?2240:d.canvasH;
  if(!validSize(canvasW)||!validSize(canvasH))throw Error();
  const W=canvasW/2,H=canvasH/2,eps=1e-7;
  const ids=new Set(), labels=new Set(), scopes=new Set();
  for(const p of d.panels){if(!p||typeof p.id!=='string'||ids.has(p.id)||!labelOk(p.label)||labels.has(panelMark(p.label.toUpperCase()))||!Array.isArray(p.pts)||p.pts.length<3||p.pts.length>100||!p.pts.every(a=>Array.isArray(a)&&a.length===2&&inRange(a[0],W)&&inRange(a[1],H)))throw Error();ids.add(p.id);labels.add(panelMark(p.label.toUpperCase()))}
  const panelIds=new Set(ids);
- for(const b of d.bubbles){if(!b||typeof b.id!=='string'||ids.has(b.id)||!panelIds.has(b.panel)||!labelOk(b.label)||(d.version===2&&!/^[A-Z]$/.test(b.label))||!Object.hasOwn(shapes,b.shape)||!inRange(b.x,W)||!inRange(b.y,H)||!inRange(b.w,W)||!inRange(b.h,H)||b.w<40||b.h<32||b.x+eps<b.w/2||W-b.x+eps<b.w/2||b.y+eps<b.h/2||H-b.y-24+eps<b.h/2)throw Error();const key=JSON.stringify([b.panel,b.label.toUpperCase()]);if(scopes.has(key))throw Error();scopes.add(key);ids.add(b.id)}
+ for(const b of d.bubbles){if(!b||typeof b.id!=='string'||ids.has(b.id)||!panelIds.has(b.panel)||!labelOk(b.label)||(d.version>=2&&!/^[A-Z]$/.test(b.label))||!Object.hasOwn(shapes,b.shape)||!inRange(b.x,W)||!inRange(b.y,H)||!inRange(b.w,W)||!inRange(b.h,H)||b.w<40||b.h<32||b.x+eps<b.w/2||W-b.x+eps<b.w/2||b.y+eps<b.h/2||H-b.y-24+eps<b.h/2)throw Error();const key=JSON.stringify([b.panel,b.label.toUpperCase()]);if(scopes.has(key))throw Error();scopes.add(key);ids.add(b.id)}
  for(const x of [...d.panels,...d.bubbles])x.label=x.label.toUpperCase();
- const refs=d.version===2?d.refs:[];
+ const refs=d.version>=2?d.refs:[];
  if(!Array.isArray(refs)||refs.length>12||refs.some(r=>!r||typeof r.name!=='string'||typeof r.role!=='string'||typeof r.data!=='string'||r.data.length>4200000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(r.data)))throw Error();
  const usedByPanel=new Map(d.panels.map(p=>[p.id,new Set()]));
  for(const b of d.bubbles)if(/^[A-Z]$/.test(b.label))usedByPanel.get(b.panel).add(b.label)
@@ -569,7 +781,19 @@ function validate(d){
   if(!k||typeof k.id!=='string'||!k.id||kIds.has(k.id)||typeof k.text!=='string'||!k.text.trim()||k.text.length>MAX_KEYWORD_TEXT||kTexts.has(k.text.trim())||typeof k.on!=='boolean')throw Error();
   kIds.add(k.id);kTexts.add(k.text.trim());
  }
- return {version:2,canvasW,canvasH,panels:d.panels.map(p=>({id:p.id,label:p.label,pts:p.pts,scene:asText(p.scene),border:Number.isInteger(p.border)&&p.border>=0&&p.border<=MAX_BORDER?p.border:DEFAULT_BORDER})),bubbles:d.bubbles.map(b=>({id:b.id,panel:b.panel,label:bubbleMark(b.label),shape:b.shape,tail:Object.hasOwn(tails,b.tail)?b.tail:'sw',tailStyle:tailStyleOf(b),angle:Number.isInteger(b.angle)&&b.angle>=-180&&b.angle<=180?b.angle:0,x:b.x,y:b.y,w:b.w,h:b.h,speaker:asText(b.speaker),dialogue:asText(b.dialogue)})),refs:refs.map(r=>({name:r.name,role:r.role,data:r.data})),overall:asText(d.overall),keywords:keywords.map(({id,text,on})=>({id,text:text.trim(),on})),template:typeof d.template==='string'?d.template:null};
+ for(const p of d.panels)if(p.badgePos!==undefined&&(!inRange(p.badgePos?.u,1)||!inRange(p.badgePos?.v,1)))throw Error();
+ for(const b of d.bubbles){
+  if(b.chain!==undefined&&(typeof b.chain!=='string'||!b.chain))throw Error();
+  if(b.intensity!==undefined&&!['standard','strong'].includes(b.intensity))throw Error();
+ }
+ const page={version:3,canvasW,canvasH,panels:d.panels.map(p=>({id:p.id,label:p.label,pts:p.pts,badgePos:p.badgePos,scene:asText(p.scene),border:Number.isInteger(p.border)&&p.border>=0&&p.border<=MAX_BORDER?p.border:DEFAULT_BORDER})),bubbles:d.bubbles.map(b=>({id:b.id,panel:b.panel,label:bubbleMark(b.label),shape:b.shape,chain:b.chain,rank:b.rank,intensity:b.intensity??"standard",tail:b.shape==="innerCry"?"none":Object.hasOwn(tails,b.tail)?b.tail:'sw',tailStyle:tailStyleOf(b),angle:Number.isInteger(b.angle)&&b.angle>=-180&&b.angle<=180?b.angle:0,x:b.x,y:b.y,w:b.w,h:b.h,speaker:asText(b.speaker),dialogue:asText(b.dialogue)})),refs:refs.map(r=>({name:r.name,role:r.role,data:r.data})),overall:asText(d.overall),keywords:keywords.map(({id,text,on})=>({id,text:text.trim(),on})),template:typeof d.template==='string'?d.template:null};
+ for(const items of batches(page.bubbles)){
+  const first=items[0];
+  if(!first.chain)continue;
+  if(items.length<2||items.length>26||items.some((b,i)=>b.rank!==i||b.shape!=='oval'||b.panel!==first.panel||b.speaker!==first.speaker)
+    ||items.filter(b=>tailOf(b)!=='none').length!==1||!connected(items)||!visibleTail(items,owner(items)))throw Error();
+ }
+ return page;
 }
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>MAX_PROJECT_BYTES)throw Error();const next=validateProject(JSON.parse(await f.text()));if(!drag)installProject(next)}catch{status='このJSONは開けませんでした。現在の紙面は保持しています。';render()}};
 $('png').onclick=()=>{
@@ -605,7 +829,8 @@ A〜Zは吹き出しを識別する記号です。「A（話者名）：セリ�
 【不明点・未指定部分の扱い】
 コマ番号、記号、話者、参考画像の対応が不明な場合、またはネームと文章が矛盾する場合は、生成前に該当箇所だけ確認してください。文章で変更が明示されている場合はその指示に従ってください。指定のない内容は作らず、「空欄」のコマや吹き出しは空欄のままにしてください。`;
 function promptText(d=doc){
- const parts=[d.template??DEFAULT_GUIDE,'【参考画像の対応】\n参考画像1枚目：コマ割り・吹き出し配置。'];
+ const guide=d.template??DEFAULT_GUIDE;
+ const parts=[d.bubbles.some(b=>b.chain)?guide.replace('複数の吹き出しをまとめたり','連結指定のない吹き出しをまとめたり'):guide,'【参考画像の対応】\n参考画像1枚目：コマ割り・吹き出し配置。'];
  for(const [i,r] of d.refs.entries())parts[1]+='\n参考画像'+(i+2)+'枚目：'+(r.role.trim()||'（対応未入力）');
  const own=d.overall.trim(), existing=new Set(own.split(/\r?\n/).map(line=>line.trim()));
  const chosen=(d.keywords??[]).filter(k=>k.on&&!existing.has(k.text)).map(k=>k.text);
@@ -613,10 +838,15 @@ function promptText(d=doc){
  const scene=orderedPanels(d).map(p=>{
   const b=d.bubbles.filter(x=>x.panel===p.id);
   const body=(p.scene??'').trim();
-  return panelMark(p.label)+'\n'+(borderWidth(p)===0?'枠線なし。このコマには枠線を描かないでください。\n':'')+(body||'空欄')+(b.length?'\n\n'+b.map(x=>{
+  return panelMark(p.label)+'\n'+(borderWidth(p)===0?'枠線なし。このコマには枠線を描かないでください。\n':'')+(body||'空欄')+(b.length?'\n\n'+batches(b).map(items=>{
+   const first=items[0];
+   const note=first.chain?items.map(v=>v.label).join(' → ')+' は同じ話者の連結吹き出し。境界線を消し、しっぽは'+owner(items).label+'だけに付ける。\n'
+    :first.shape==='innerCry'?first.label+' は心の叫び。枠線・しっぽなし。'+(first.intensity==='strong'?'長く密な集中線（強め）':'短めの集中線（標準）')+'で囲む。\n':'';
+   return note+items.map(x=>{
    const who=(x.speaker??'').trim(), words=x.dialogue??'';
    return bubbleMark(x.label)+(who?'（'+who+'）':'')+'：'+(words.trim()?words:'空欄');
-  }).join('\n'):'');
+   }).join('\n');
+   }).join('\n'):'');
  });
  parts.push('【各コマの指定】'+(scene.length?'\n\n'+scene.join('\n\n'):''));
  return parts.join('\n\n');
@@ -631,6 +861,10 @@ function sceneField(parent,title,o,key,multi=true){
  const peers=sceneFields.get(id)??[];
  const e=editorField(parent,title,o[key],value=>{
   o[key]=value;
+  if(key==='speaker'&&o.chain)for(const b of members(o)){
+   b.speaker=value;
+   for(const input of sceneFields.get(JSON.stringify([b.id,key]))??[])if(input!==e)input.value=value;
+  }
   for(const peer of peers)if(peer!==e)peer.value=value;
  },multi);
  peers.push(e);sceneFields.set(id,peers);
@@ -700,7 +934,7 @@ function renderPrompt(){
  for(const p of orderedPanels(doc)){
   const row=make('div',sr);row.className='scene-row';make('h3',row,'コマ '+panelMark(p.label));
   sceneField(row,'描写・構図',p,'scene').placeholder='空欄の場合はそのコマを空欄と指定';
-  for(const b of doc.bubbles.filter(b=>b.panel===p.id))dialogueFields(row,b,'dialogue');
+  for(const b of batches(doc.bubbles.filter(b=>b.panel===p.id)).flat())dialogueFields(row,b,'dialogue');
  }
  preview();
 }
