@@ -6,7 +6,7 @@ HTMLファイル1つで動きます。インストール・ログイン・APIキ
 
 ## はじめかた
 
-1. [v1.2 の配布用ZIP](komawari-studio-v1.2-release.zip)をダウンロードして展開します。リポジトリから入手する場合は、`komawari-studio/komawari-studio.html` を保存します。
+1. [v1.2 の配布用ZIP](https://github.com/someone55266101/komawari-studio/releases/download/v1.2/komawari-studio-v1.2-release.zip)をダウンロードして展開します。リポジトリから入手する場合は、`komawari-studio/komawari-studio.html` を保存します。
 2. 保存した `komawari-studio.html` を Chrome や Edge で開きます。
 3. 「テンプレートから始める」で見本を選ぶか、四角形や多角形のコマを追加します。
 
