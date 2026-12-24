@@ -46,7 +46,7 @@ header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;justif
 [hidden]{display:none!important}
 header{padding:10px 18px;gap:10px}h1{font-size:18px}header nav button{border-color:transparent;background:transparent}
 .toolbar{padding:7px 18px}.page-bar{padding:0;border:0;margin:0;gap:5px}.page-bar select{min-width:80px}
-#tools{margin-top:7px}#hint{font-size:12px;margin:5px 0 0;color:var(--accent)}
+#tools{margin-top:7px}#hint{min-height:1lh;font-size:12px;margin:5px 0 0;color:var(--accent)}
 .workspace{grid-template-columns:minmax(0,1fr) clamp(340px,31vw,430px);padding:12px 18px;align-items:stretch;height:calc(100dvh - var(--top,165px));min-height:420px}
 .workspace .board{align-self:stretch;align-items:center;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);padding:14px;background:radial-gradient(#28364d 1px,transparent 1px) 0 0/16px 16px;min-height:0}
 .workspace .paper{height:100%;max-width:100%;width:100%;background:transparent;box-shadow:none;filter:drop-shadow(0 4px 8px #0007)}
@@ -231,7 +231,12 @@ async function checkImages(next){
   seen.add(a);
  }
 }
-function notice(message){status=message;$('hint').textContent=message}
+const selectionHint='コマや吹き出しをクリックして選択。ドラッグで移動できます。';
+function notice(message){
+ status=message;
+ const hint=$('hint'),text=message||selectionHint;
+ if(hint.textContent!==text)hint.textContent=text;
+}
 async function importSketch(p,files){
  if(!p||files.length!==1)return notice('コマの内側に画像を1枚ずつ置いてください。');
  if(busy||drag||mode!=='select'||tab!=='edit')return notice('編集タブの選択モードで追加してください。');
@@ -947,7 +952,7 @@ function render(){
  $('undo').disabled=!before.length;$('redo').disabled=!after.length;
  sceneFields=new Map();nudgeReadout=null;
  const anchor=lookup('panel',insertAfter);
- const hints={badge:'番号を置く位置をクリック。Escで中止。',insert:anchor?`コマ ${panelMark(anchor.label)} の次に四角コマを挿入します。すべてのコマ番号が一覧順に振り直されます。${draft.length?' 反対側の角をクリック。':' 最初の角をクリック。'}`:'挿入を中止してコマを選び直してください。',select:'コマや吹き出しをクリックして選択。ドラッグで移動できます。',poly:`紙面をクリックして頂点を追加：${draft.length}点。3点以上で確定。`,bubble:'吹き出しを置きたいコマの内側をクリック。'};
+ const hints={badge:'番号を置く位置をクリック。Escで中止。',insert:anchor?`コマ ${panelMark(anchor.label)} の次に四角コマを挿入します。すべてのコマ番号が一覧順に振り直されます。${draft.length?' 反対側の角をクリック。':' 最初の角をクリック。'}`:'挿入を中止してコマを選び直してください。',select:selectionHint,poly:`紙面をクリックして頂点を追加：${draft.length}点。3点以上で確定。`,bubble:'吹き出しを置きたいコマの内側をクリック。'};
  $('hint').textContent=status||hints[mode];
  const i=$('inspector'), ls=$('layers'), o=sel();i.replaceChildren();ls.replaceChildren();
  if(mode==='bubble'){

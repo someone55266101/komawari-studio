@@ -41,11 +41,36 @@ def check(page):
     assert evaluate("sel().shape==='round' && sel().chain && members(sel()).length===2")
     section("しっぽ")
     button("自由調整")
-    x, y = evaluate("world(sel(),tailGeometry(sel()).tip)")
-    page.mouse.move(*point(x, y))
-    page.mouse.down()
-    page.mouse.move(*point(x-25, y+20), steps=5)
-    page.mouse.up()
+    def layout():
+        return evaluate("""async () => {
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          return ['#hint', '.workspace', '#paper', 'aside'].map(selector=>{
+            const box=document.querySelector(selector).getBoundingClientRect();
+            return [box.top,box.height];
+          });
+        }""")
+
+    baseline = layout()
+    hint = page.inner_text("#hint")
+    assert hint
+    for handle in ("root", "tip"):
+        x, y = evaluate("key=>world(sel(),tailGeometry(sel())[key])", handle)
+        page.mouse.move(*point(x, y))
+        page.mouse.down()
+        assert layout() == baseline
+        if handle == "tip":
+            page.mouse.move(*point(400, 440))
+            assert layout() == baseline
+            assert "外側" in page.inner_text("#hint")
+            target = point(x-25, y+20)
+        else:
+            target = point(x-4, y-1)
+        page.mouse.move(*target, steps=5)
+        during = layout()
+        assert during == baseline, (baseline, during)
+        assert page.inner_text("#hint") == hint
+        page.mouse.up()
+        assert layout() == baseline
     assert evaluate("sel().pose.len>45")
     assert evaluate("""()=>{
       const [a,b]=doc.bubbles,names=['round','oval','square','capsule','diamond'];
