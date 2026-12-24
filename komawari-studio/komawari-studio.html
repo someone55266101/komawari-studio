@@ -106,7 +106,7 @@ button,select{font-size:13px;padding:6px 8px}#pageCount,.page-bar strong{display
 <p>生成先には、コマ割りPNG → 下の参考画像（2枚目以降）の順に添付し、生成プロンプトを貼り付けます。書き出し・コピーは表示中のページのみです。このアプリからの自動送信はありません。</p>
 <div class="prompt-grid"><div class="prompt-box">
 <section><h3>1. 参考画像</h3><p>1枚目はコマ割りPNGに固定。キャラクターや背景などの画像を追加し、対応を入力します。</p>
-<input id="refFiles" type="file" multiple accept="image/png,image/jpeg,image/webp" hidden><button id="addRef">参考画像を追加</button><div id="refRows"></div></section>
+<input id="refFiles" type="file" multiple accept="image/png,image/jpeg,image/webp" hidden><button id="addRef">参考画像を追加</button><output id="refStatus" aria-live="polite"></output><div id="refRows"></div></section>
 <section><h3>2. 全体指定</h3><label>画風・時代・舞台など<textarea id="overall" rows="4" placeholder="例：ラインアート、フラットカラー。西部開拓時代の荒野の町。"></textarea></label>
 <fieldset class="keyword-box"><legend>よく使うキーワード</legend>
 <p class="dim">チェックした文言を「全体指定」の末尾に追加します。自由入力の文は書き換えません。</p>
@@ -151,6 +151,8 @@ const MAX_PAGES=30, MAX_PROJECT_BYTES=128*1024*1024;
 let pages=[], currentPage=0;
 function stashPage(){pages[currentPage]={doc,before,after}}
 function resetPageView(){
+ cancelRefImport();
+ $('promptStatus').textContent='';
  pageEpoch++;movingImage=null;layerMode=false;
  selected=null;mode='select';draft=[];insertAfter=null;status='';canvasNotice='';geometryOpen=false;moveChain=null;
 }
@@ -181,17 +183,24 @@ function pageControls(){
 }
 let tab='edit', movingImage=null, busy=false, pageEpoch=0, layerMode=false;
 const hasSketch=p=>p.sketch?.visible&&p.sketch.alpha>0;
-const exported=d=>d.includeSketch?orderedPanels(d).filter(hasSketch):[];
+const exported=d=>d.includeSketch?orderedPanels(d).filter(sketchFrame):[];
 const initialView={fit:'contain',zoom:1,u:0,v:0};
-function renderImage(p,g){
+// 描画とプロンプトに同じ切り抜き判定を使う。枠外でも編集用の位置は保持する。
+function sketchFrame(p){
+ if(!hasSketch(p))return null;
  const s=p.sketch;
- if(!hasSketch(p)||(tab==='out'&&!doc.includeSketch))return;
  const [l,t,r,b]=bounds(p.pts),w=r-l,h=b-t,a=s.asset;
  const factor=(s.fit==='cover'?Math.max:Math.min)(w/a.w,h/a.h)*s.zoom;
- const width=a.w*factor,height=a.h*factor,id='clip-'+doc.panels.indexOf(p);
+ const width=a.w*factor,height=a.h*factor;
+ const x=l+w*(.5+s.u)-width/2,y=t+h*(.5+s.v)-height/2;
+ if(intersection(p.pts,[[x,y],[x+width,y],[x+width,y+height],[x,y+height]])<=1e-7)return null;
+ return {x,y,width,height};
+}
+function renderImage(p,g,frame){
+ const id='clip-'+doc.panels.indexOf(p);
  node('polygon',{points:polystr(p.pts)},node('clipPath',{id},g));
- node('image',{href:a.data,width,height,x:l+w*(.5+s.u)-width/2,y:t+h*(.5+s.v)-height/2,
-  opacity:s.alpha/100,'clip-path':'url(#'+id+')','pointer-events':'none'},g);
+ node('image',{href:p.sketch.asset.data,...frame,
+  opacity:p.sketch.alpha/100,'clip-path':'url(#'+id+')','pointer-events':'none'},g);
 }
 function pack(){
  stashPage();
@@ -221,7 +230,15 @@ function unpack(input){
   }
  }
 }
+async function checkReference(blob){
+ if(!await isImage(blob))throw Error();
+ const bitmap=await createImageBitmap(blob);
+ try{
+  if(!bitmap.width||!bitmap.height)throw Error();
+ }finally{bitmap.close()}
+}
 async function checkImages(next){
+ for(const d of next.pages)for(const ref of d.refs)await checkReference(await fetchImageBlob(ref.data));
  const seen=new Set();
  for(const d of next.pages)for(const p of d.panels)if(p.sketch&&!seen.has(p.sketch.asset)){
   const a=p.sketch.asset;
@@ -323,6 +340,10 @@ function fold(parent,o,name,summary='',initial=false){
 }
 function switchTab(next){
  if(drag||mode!=='select')return notice('配置を確定するか、Escで中止してください。');
+ if(next!==tab){
+  $('promptStatus').textContent='';
+  if(!refImport)$('refStatus').textContent='';
+ }
  tab=next;movingImage=null;status='';render();
 }
 function arrange(){
@@ -526,7 +547,14 @@ function comparable(d){
  return JSON.stringify({...d,refs:d.refs.map(({data,...r})=>r),panels:d.panels.map(p=>p.sketch?
   {...p,sketch:{...p.sketch,asset:p.sketch.asset.id}}:p)});
 }
-function saveStep(old){if(comparable(old)!==comparable(doc)||old.refs.some((r,i)=>r.data!==doc.refs[i]?.data)){before.push(old);if(before.length>80)before.shift();after=[]}}
+function saveStep(old){
+ if(comparable(old)===comparable(doc)&&!old.refs.some((r,i)=>r.data!==doc.refs[i]?.data))return false;
+ before.push(old);
+ if(before.length>80)before.shift();
+ after=[];
+ typingField=null;
+ return true;
+}
 function commitEdit(old){
  for(const items of batches(doc.bubbles)){
   if(!items[0].chain){
@@ -886,11 +914,12 @@ function draw(){
  for(const p of doc.panels){
   const g=group('panel',p.id);
   const width=borderWidth(p);
-  if(hasSketch(p)&&(tab!=='out'||doc.includeSketch)){
+  const frame=(tab!=='out'||doc.includeSketch)&&sketchFrame(p);
+  if(frame){
    if(width)node('polygon',{points:polystr(p.pts),fill:'#fafafa'},g);
-   renderImage(p,g);
+   renderImage(p,g,frame);
   }
-  node('polygon',{points:polystr(p.pts),fill:width===0||hasSketch(p)&&(tab!=='out'||doc.includeSketch)?'transparent':'#fafafa',stroke:width===0?'none':'#121b29','stroke-width':width,'stroke-linejoin':'round'},g);
+  node('polygon',{points:polystr(p.pts),fill:width===0||frame?'transparent':'#fafafa',stroke:width===0?'none':'#121b29','stroke-width':width,'stroke-linejoin':'round'},g);
   if(width===0)node('polygon',{points:polystr(p.pts),fill:'none',stroke:'#778ba1','stroke-width':2,'stroke-dasharray':'9 7','pointer-events':'none','data-border-guide':''},overlay);
  }
  for(const p of doc.panels)badge(panelMark(p.label),...badgePoint(p),group('panel',p.id));
@@ -941,6 +970,8 @@ function make(tag,parent,value){const e=document.createElement(tag);if(value)e.t
 function button(parent,name,fn,cls){const e=make('button',parent,name);if(cls)e.className=cls;e.onclick=fn;return e}
 function field(parent,title,input){const l=make('label',parent,title);l.append(input)}
 function render(){
+ typingField=null;
+ $('save').disabled=!!drag;
  const W=pageW(),H=pageH();
  paper.setAttribute('viewBox',`0 0 ${W} ${H}`);
  paper.setAttribute('width',W);paper.setAttribute('height',H);
@@ -1197,6 +1228,7 @@ window.addEventListener('keydown',e=>{if($('templatesDialog').open||$('settings'
  else if(e.key==='Escape'){movingImage=null;if(drag)finish({pointerId:drag.pointer},true);controlMode('select')}else if(e.key==='Enter'&&mode==='poly'){e.preventDefault();closePoly()}else if(e.key==='Delete'&&mode==='select'&&sel())remove()});
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}
 $('save').onclick=()=>{
+ if(drag)return notice('ドラッグを終えてから保存してください。');
  const blob=new Blob([JSON.stringify(projectData())],{type:'application/json'});
  if(blob.size>MAX_PROJECT_BYTES){status='JSONが128 MBを超えています。下絵や参考画像を減らしてから保存してください。';render();return}
  download(blob,'komawari-project.json');$('hint').textContent='保存したJSONはv1.3以降で開いてください。';
@@ -1303,9 +1335,24 @@ function promptText(d=doc){
  return parts.join('\n\n');
 }
 function preview(){ $('promptOut').value=promptText(); }
+// 同じ欄の連続入力を履歴1件にまとめる。IME変換中も入力欄を作り直さない。
+let typingField=null;
+function bindTextHistory(input,update){
+ input.onblur=()=>{if(typingField===input)typingField=null};
+ input.oninput=()=>{
+  const old=typingField===input?null:clone(doc);
+  update(input.value);
+  if(old&&saveStep(old)){
+   typingField=input;
+   $('undo').disabled=!before.length;
+   $('redo').disabled=!after.length;
+  }
+  preview();
+ };
+}
 function editorField(parent,title,value,fn,multi=true){
  const e=document.createElement(multi?'textarea':'input');if(multi)e.rows=2;else e.type='text';e.value=value??'';field(parent,title,e);
- e.oninput=()=>{fn(e.value);preview()};return e;
+ bindTextHistory(e,fn);return e;
 }
 function sceneField(parent,title,o,key,multi=true){
  const id=JSON.stringify([o.id,key]);
@@ -1396,18 +1443,54 @@ async function isImage(f){
  return f.type==='image/png'?sig(0,[137,80,78,71,13,10,26,10]):f.type==='image/jpeg'?sig(0,[255,216,255]):sig(0,[82,73,70,70])&&sig(8,[87,69,66,80]);
 }
 function readRef(f){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({name:f.name,role:'',data:reader.result});reader.onerror=reject;reader.readAsDataURL(f)})}
-$('overall').oninput=e=>{doc.overall=e.target.value;preview()};
-$('guideTemplate').oninput=e=>{doc.template=e.target.value;preview()};
+bindTextHistory($('overall'),value=>doc.overall=value);
+bindTextHistory($('guideTemplate'),value=>doc.template=value);
 $('resetGuide').onclick=()=>apply(()=>doc.template=null);
 $('addRef').onclick=()=>$('refFiles').click();
+let refImport=null;
+function cancelRefImport(){
+ $('refStatus').textContent=refImport?'ページまたは作品の切り替えにより、参考画像の追加を中止しました。':'';
+ refImport=null;
+ $('addRef').disabled=false;
+}
 $('refFiles').onchange=async e=>{
- const files=Array.from(e.target.files);e.target.value='';let skipped=0;const refs=[];
- for(const f of files){
-  if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>3000000||doc.refs.length+refs.length>=12){skipped++;continue}
-  try{if(!await isImage(f)){skipped++;continue}refs.push(await readRef(f))}catch{skipped++}
+ const files=Array.from(e.target.files);
+ e.target.value='';
+ if(!files.length||refImport)return;
+ const task={target:doc,epoch:pageEpoch},refs=[],result=$('refStatus');
+ refImport=task;
+ $('addRef').disabled=true;
+ result.textContent='参考画像を確認しています…';
+ try{
+  for(const f of files){
+   if(refImport!==task||task.target.refs.length+refs.length>=12)break;
+   if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>3000000)continue;
+   try{
+    await checkReference(f);
+    if(refImport!==task)return;
+    refs.push(await readRef(f));
+   }catch{continue}
+  }
+  if(refImport!==task)return;
+  if(doc!==task.target||pageEpoch!==task.epoch||drag){
+   result.textContent='編集中の状態が変わったため、参考画像の追加を中止しました。';
+   return;
+  }
+  if(refs.length){
+   const check=pack();
+   check.pages[currentPage].refs=doc.refs.concat(refs);
+   if(new Blob([JSON.stringify(check)]).size>MAX_PROJECT_BYTES){
+    result.textContent='保存容量の上限（128 MiB）を超えるため、追加を中止しました。';
+    return;
+   }
+   apply(()=>doc.refs.push(...refs));
+  }
+  const skipped=files.length-refs.length;
+  result.textContent=(refs.length?'参考画像を'+refs.length+'枚追加しました。':'')+
+   (skipped?skipped+'枚を追加できませんでした。画像の破損・形式・容量・枚数を確認してください（PNG/JPEG/WebP、1枚3 MBまで、最大12枚）。':'');
+ }finally{
+  if(refImport===task){refImport=null;$('addRef').disabled=false}
  }
- if(refs.length)apply(()=>doc.refs.push(...refs.slice(0,12-doc.refs.length)));
- $('promptStatus').textContent=skipped?'一部を追加できませんでした。PNG/JPEG/WebP、1枚3MBまで、最大12枚です。':refs.length?'参考画像を追加しました。':'';
 };
 $('copyPrompt').onclick=async()=>{
  const out=$('promptOut');let ok=false;
