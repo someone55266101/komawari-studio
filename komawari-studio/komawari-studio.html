@@ -43,11 +43,46 @@ header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;justif
 .nudge-box{margin:0 0 14px;padding:10px;border:1px solid var(--line);border-radius:8px}
 .nudge-box h3{margin:0 0 6px;font-size:14px}.nudge-box button{min-width:35px}.nudge-box output{display:block;margin-top:5px;color:var(--soft);font-size:12px;font-variant-numeric:tabular-nums}
 .page-bar{margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}.page-bar select{min-width:115px}
+[hidden]{display:none!important}
+header{padding:10px 18px;gap:10px}h1{font-size:18px}header nav button{border-color:transparent;background:transparent}
+.toolbar{padding:7px 18px}.page-bar{padding:0;border:0;margin:0;gap:5px}.page-bar select{min-width:80px}
+#tools{margin-top:7px}#hint{min-height:1lh;font-size:12px;margin:5px 0 0;color:var(--accent)}
+.workspace{grid-template-columns:minmax(0,1fr) clamp(340px,31vw,430px);padding:12px 18px;align-items:stretch;height:calc(100dvh - var(--top,165px));min-height:420px}
+.workspace .board{align-self:stretch;align-items:center;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);padding:14px;background:radial-gradient(#28364d 1px,transparent 1px) 0 0/16px 16px;min-height:0}
+.workspace .paper{height:100%;max-width:100%;width:100%;background:transparent;box-shadow:none;filter:drop-shadow(0 4px 8px #0007)}
+.workspace aside{display:block;overflow:auto;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;scrollbar-gutter:stable}
+.workspace .card{padding:0;margin:0;border:0;min-width:0}
+.workspace .quick-edit textarea,.workspace .quick-edit>label textarea{min-height:68px}
+.workspace .quick-edit{margin-bottom:10px}.workspace .quick-dialogue{padding:0;border:0;margin:0}
+.workspace details{padding:10px 0;border-top:1px solid var(--line);margin:0}
+.fold>summary{font-weight:600;color:var(--ink)}.fold>summary small{float:right;color:var(--accent);font-weight:400;max-width:65%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fold[open]>summary{margin-bottom:9px;color:var(--accent)}
+.workspace .nudge-box{margin:8px 0;padding:8px}
+.workspace .prompt-grid{display:block;margin:10px 0}.workspace .prompt-box{display:block;min-width:0}
+.workspace .scene-row button{overflow-wrap:anywhere}.workspace .prompt-box section{margin:0 0 8px;padding:4px;border:0}.workspace .prompt-studio h2{font-size:17px}
+.workspace .prompt-studio p{font-size:12px}.workspace #promptOut{min-height:270px;height:40vh}
+.workspace input[type=checkbox]{width:16px;display:inline;accent-color:var(--accent)}
+.workspace input[type=range]{accent-color:var(--accent);padding:0}
+.workspace select,.workspace input,.workspace textarea{max-width:100%}
+#layers{max-height:none}.toggle{display:flex;gap:6px;margin-bottom:14px}.toggle button{flex:1}
+#settings{width:min(540px,94vw);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px}#settings::backdrop{background:#050812cc}
+#settings details{padding:10px 0}
+#downloadBar{margin-bottom:14px}#png{width:100%;margin-top:10px}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--accent)}
+@media(max-width:840px){
+.workspace{height:auto;grid-template-columns:minmax(0,1fr);padding:8px;gap:8px}.workspace .board{height:48dvh;padding:8px}
+header,.toolbar{padding:7px 9px}header nav{order:3;justify-content:center;width:100%}header{justify-content:center}
+button,select{font-size:13px;padding:6px 8px}#pageCount,.page-bar strong{display:none}.page-bar{justify-content:center}
+#tools{flex-wrap:nowrap;overflow:auto}#tools button{flex:none}.workspace aside{padding:12px}.workspace .paper{touch-action:none}
+}
 </style>
-<header><div><h1>コマ割りスタジオ <small>LOCAL / v1.2</small></h1><p>漫画の下描きと画像生成の参照に使える、複数ページ対応のレイアウトエディター。</p></div><div class="row"><button id="load">JSONを開く</button><button id="save">全ページをJSON保存</button><button id="png">① このページのPNG</button><a class="jump" href="#promptStudio">② 参考画像・プロンプト ↓</a><input id="file" type="file" accept=".json,application/json" hidden></div></header>
+<header><h1>コマ割りスタジオ <small>v1.3</small></h1>
+<nav class="row" aria-label="作業切替"><button id="editTab">編集</button><button id="refsTab">参考画像・指示</button><button id="outTab">書き出し</button></nav>
+<div class="row"><button id="config">ファイル・設定</button><button id="save">全ページをJSON保存</button></div></header>
+<dialog id="settings"><form method="dialog" style="float:right"><button>閉じる</button></form><h2>ファイル・設定</h2><button id="load">JSONを開く</button><input id="file" type="file" accept=".json,application/json" hidden></dialog>
 <div class="toolbar"><nav class="row page-bar" aria-label="ページ操作">
 <strong>ページ</strong><button id="prevPage" type="button" aria-label="前のページ">←</button><select id="pagePicker" aria-label="編集するページ"></select><button id="nextPage" type="button" aria-label="次のページ">→</button><button id="addPage" type="button">＋ ページを追加</button>
-<span id="pageCount" class="dim"></span></nav><div class="row"><button id="openTemplates" class="primary">テンプレートから始める</button><button id="select">選択・編集</button><button id="poly">多角形コマ</button><button id="rect">四角コマを追加</button><button id="bubble">吹き出しを配置</button><button id="closePoly" hidden>コマを確定</button><button id="cancel" hidden>中止</button><button id="undo">元に戻す</button><button id="redo">やり直す</button></div><div class="canvas-bar"><form class="row" id="canvasForm">
+<span id="pageCount" class="dim"></span></nav><div class="row" id="tools"><button id="openTemplates" class="primary">テンプレートから始める</button><button id="select">選択・編集</button><button id="poly">多角形コマ</button><button id="rect">四角コマを追加</button><button id="bubble">吹き出しを配置</button><button id="closePoly" hidden>コマを確定</button><button id="cancel" hidden>中止</button><button id="undo">元に戻す</button><button id="redo">やり直す</button></div><div class="canvas-bar"><form class="row" id="canvasForm">
 <strong>キャンバス</strong>
 <span class="row canvas-presets"><button id="portrait" type="button">縦型</button><button id="landscape" type="button">横型</button></span>
 <label>幅 <input id="canvasW" type="number" min="400" max="4096" step="1" required value="1600"></label>
@@ -63,13 +98,15 @@ header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;justif
 <div id="templateReview"><p id="templateSummary" aria-live="polite"></p><p id="templateWarning" class="template-warning"></p><button id="useTemplate" class="primary" disabled>選んだテンプレートを使う</button></div>
 </dialog>
 <main class="workspace"><section class="board"><svg class="paper" id="paper" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1120" aria-label="漫画の紙面" tabindex="0"><rect id="paperBg" width="800" height="1120" fill="white"/><g id="art"></g><g id="overlay"></g></svg></section>
-<aside><section class="card"><h2>選択中の設定</h2><div id="inspector"></div></section><details class="card layers-card" open><summary>コマと吹き出しの一覧</summary><div id="layers"></div></details></aside></main>
+<aside><div id="editView"><div class="toggle"><button id="props">選択中</button><button id="listTab">一覧</button></div><section class="card" id="selectedView"><div id="inspector"></div></section><section class="card" id="layerView"><div id="layers"></div></section></div>
+<div id="refsView" hidden></div>
+<div id="outView" class="card prompt-studio" hidden><h2>書き出しプレビュー</h2><label><input type="checkbox" id="include"> 下絵をPNGに含める</label><p id="note"></p><div id="downloadBar"><button id="png" class="primary"></button></div></div></aside></main>
 <section class="card prompt-studio" id="promptStudio">
 <h2>参考画像・漫画プロンプト</h2>
 <p>生成先には、コマ割りPNG → 下の参考画像（2枚目以降）の順に添付し、生成プロンプトを貼り付けます。書き出し・コピーは表示中のページのみです。このアプリからの自動送信はありません。</p>
 <div class="prompt-grid"><div class="prompt-box">
 <section><h3>1. 参考画像</h3><p>1枚目はコマ割りPNGに固定。キャラクターや背景などの画像を追加し、対応を入力します。</p>
-<input id="refFiles" type="file" multiple accept="image/png,image/jpeg,image/webp" hidden><button id="addRef">参考画像を追加</button><div id="refRows"></div></section>
+<input id="refFiles" type="file" multiple accept="image/png,image/jpeg,image/webp" hidden><button id="addRef">参考画像を追加</button><output id="refStatus" aria-live="polite"></output><div id="refRows"></div></section>
 <section><h3>2. 全体指定</h3><label>画風・時代・舞台など<textarea id="overall" rows="4" placeholder="例：ラインアート、フラットカラー。西部開拓時代の荒野の町。"></textarea></label>
 <fieldset class="keyword-box"><legend>よく使うキーワード</legend>
 <p class="dim">チェックした文言を「全体指定」の末尾に追加します。自由入力の文は書き換えません。</p>
@@ -82,7 +119,7 @@ header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;justif
 <output id="promptStatus" aria-live="polite"></output><textarea id="promptOut" aria-label="生成プロンプト" readonly></textarea></section>
 <section><details style="padding:0"><summary>共通ルール（編集可）</summary><textarea id="guideTemplate" aria-label="共通ルール"></textarea><button id="resetGuide">ひな形に戻す</button></details></section></div></div>
 </section>
-<details><summary>使い方・ショートカット</summary><p>番号をドラッグすると番号だけが移動します。隠れた場合はコマ一覧から「番号位置を調整」を選びます。丸い吹き出しは「続きを追加」で連結できます。「心の叫び」は配置後に効果線の強さを選べます。</p><p>多角形コマは頂点を3つ以上クリックし「コマを確定」。コマを選び、「サイズ変更」で四隅をドラッグして縦横を調整するか、「頂点編集」で個々の頂点をドラッグします。吹き出しはコマの内側をクリックして配置し、右下の点でサイズを調整できます。</p><p>Enter：多角形を確定 / Esc：中止 / Delete：選択を削除 / Ctrl・⌘ + Z：取り消し（Shift併用でやり直し）。作業を続ける場合はJSONを保存してください。</p></details>
+<details><summary>使い方・ショートカット</summary><p>番号をドラッグすると番号だけが移動します。隠れた場合はコマ一覧から「番号位置を調整」を選びます。丸・角丸・四角・カプセル・ひし形は「続きを追加」で連結できます。「心の叫び」は配置後に効果線の強さを選べます。</p><p>多角形コマは頂点を3つ以上クリックし「コマを確定」。コマを選び、「サイズ変更」で四隅をドラッグして縦横を調整するか、「頂点編集」で個々の頂点をドラッグします。吹き出しはコマの内側をクリックして配置し、右下の点でサイズを調整できます。</p><p>Enter：多角形を確定 / Esc：中止 / Delete：選択を削除 / Ctrl・⌘ + Z：取り消し（Shift併用でやり直し）。作業を続ける場合はJSONを保存してください。</p></details>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), BASE_W=800,BASE_H=1120, ns='http://www.w3.org/2000/svg';
@@ -106,7 +143,7 @@ const defaultKeywords=()=>[
  ['mono','モノクロ漫画。色の表現は黒塗りのベタとスクリーントーンのみ。'],
  ['vertical','セリフは縦書き。']
 ].map(([id,text])=>({id,text,on:false}));
-const fresh=()=>({version:3,canvasW:1600,canvasH:2240,panels:[],bubbles:[],refs:[],overall:'',keywords:defaultKeywords(),template:null});
+const fresh=()=>({version:4,includeSketch:false,canvasW:1600,canvasH:2240,panels:[],bubbles:[],refs:[],overall:'',keywords:defaultKeywords(),template:null});
 let doc=fresh(), selected=null, mode='select', draft=[], drag=null, before=[], after=[], status='', shape='oval', panelEdit='size', insertAfter=null;
 let sceneFields=new Map(), geometryOpen=false, canvasNotice='', nudgeMode='move';
 let nudgeReadout=null;
@@ -114,6 +151,9 @@ const MAX_PAGES=30, MAX_PROJECT_BYTES=128*1024*1024;
 let pages=[], currentPage=0;
 function stashPage(){pages[currentPage]={doc,before,after}}
 function resetPageView(){
+ cancelRefImport();
+ $('promptStatus').textContent='';
+ pageEpoch++;movingImage=null;layerMode=false;
  selected=null;mode='select';draft=[];insertAfter=null;status='';canvasNotice='';geometryOpen=false;moveChain=null;
 }
 function openPage(index){
@@ -141,13 +181,237 @@ function pageControls(){
  $('addPage').disabled=n>=MAX_PAGES;
  $('pageCount').textContent='全 '+n+' ページ · PNGとプロンプトは表示中のページ';
 }
+let tab='edit', movingImage=null, busy=false, pageEpoch=0, layerMode=false;
+const hasSketch=p=>p.sketch?.visible&&p.sketch.alpha>0;
+const exported=d=>d.includeSketch?orderedPanels(d).filter(sketchFrame):[];
+const initialView={fit:'contain',zoom:1,u:0,v:0};
+// 描画とプロンプトに同じ切り抜き判定を使う。枠外でも編集用の位置は保持する。
+function sketchFrame(p){
+ if(!hasSketch(p))return null;
+ const s=p.sketch;
+ const [l,t,r,b]=bounds(p.pts),w=r-l,h=b-t,a=s.asset;
+ const factor=(s.fit==='cover'?Math.max:Math.min)(w/a.w,h/a.h)*s.zoom;
+ const width=a.w*factor,height=a.h*factor;
+ const x=l+w*(.5+s.u)-width/2,y=t+h*(.5+s.v)-height/2;
+ if(intersection(p.pts,[[x,y],[x+width,y],[x+width,y+height],[x,y+height]])<=1e-7)return null;
+ return {x,y,width,height};
+}
+function renderImage(p,g,frame){
+ const id='clip-'+doc.panels.indexOf(p);
+ node('polygon',{points:polystr(p.pts)},node('clipPath',{id},g));
+ node('image',{href:p.sketch.asset.data,...frame,
+  opacity:p.sketch.alpha/100,'clip-path':'url(#'+id+')','pointer-events':'none'},g);
+}
+function pack(){
+ stashPage();
+ const assets=new Map();
+ const docs=pages.map(({doc:d})=>({...d,panels:d.panels.map(p=>{
+  if(!p.sketch)return p;
+  const {asset,...settings}=p.sketch;
+  assets.set(asset.id,asset);
+  return {...p,sketch:{...settings,assetId:asset.id}};
+ })}));
+ return {version:5,currentPage,pages:docs,images:[...assets.values()]};
+}
+function unpack(input){
+ if(input?.version!==5)return;
+ if(!Array.isArray(input.images)||!Array.isArray(input.pages))throw Error();
+ const map=new Map();
+ for(const a of input.images){
+  if(typeof a.id!=='string'||map.has(a.id)||![a.w,a.h].every(n=>Number.isInteger(n)&&n>0&&n<=2048)||typeof a.data!=='string'||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(a.data))throw Error();
+  map.set(a.id,a);
+ }
+ for(const d of input.pages){
+  if(d.version!==4)throw Error();
+  for(const p of d.panels)if(p.sketch){
+   const s=p.sketch;
+   if(!map.has(s.assetId)||!['cover','contain'].includes(s.fit)||typeof s.visible!=='boolean'||!inRange(s.alpha,100)||!inRange(s.zoom,5)||s.zoom<.1||![s.u,s.v].every(n=>Number.isFinite(n)&&Math.abs(n)<=5))throw Error();
+   s.asset=map.get(s.assetId);
+  }
+ }
+}
+async function checkReference(blob){
+ if(!await isImage(blob))throw Error();
+ const bitmap=await createImageBitmap(blob);
+ try{
+  if(!bitmap.width||!bitmap.height)throw Error();
+ }finally{bitmap.close()}
+}
+async function checkImages(next){
+ for(const d of next.pages)for(const ref of d.refs)await checkReference(await fetchImageBlob(ref.data));
+ const seen=new Set();
+ for(const d of next.pages)for(const p of d.panels)if(p.sketch&&!seen.has(p.sketch.asset)){
+  const a=p.sketch.asset;
+  const bitmap=await createImageBitmap(await fetchImageBlob(a.data));
+  const valid=bitmap.width===a.w&&bitmap.height===a.h;bitmap.close();
+  if(!valid)throw Error();
+  seen.add(a);
+ }
+}
+const selectionHint='コマや吹き出しをクリックして選択。ドラッグで移動できます。';
+function notice(message){
+ status=message;
+ const hint=$('hint'),text=message||selectionHint;
+ if(hint.textContent!==text)hint.textContent=text;
+}
+async function importSketch(p,files){
+ if(!p||files.length!==1)return notice('コマの内側に画像を1枚ずつ置いてください。');
+ if(busy||drag||mode!=='select'||tab!=='edit')return notice('編集タブの選択モードで追加してください。');
+ const f=files[0],epoch=pageEpoch,original=p.sketch;
+ if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>10000000)return notice('10 MB以内のPNG・JPEG・WebPを指定してください。');
+ if(original&&!confirm('このコマの下絵を差し替えますか？'))return;
+ busy=true;notice('下絵を読み込んでいます…');
+ let bitmap;
+ try{
+  if(!await isImage(f))throw Error();
+  bitmap=await createImageBitmap(f);
+  if(bitmap.width*bitmap.height>24000000)return notice('2,400万画素以内の画像を指定してください。');
+  const canvas=document.createElement('canvas'),id=uid();
+  for(const size of [2048,1280,800]){
+   const scale=Math.min(1,size/Math.max(bitmap.width,bitmap.height));
+   const w=canvas.width=Math.max(1,Math.round(bitmap.width*scale)),h=canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+   canvas.getContext('2d').drawImage(bitmap,0,0,w,h);
+   const data=canvas.toDataURL('image/webp',.91);
+   if(epoch!==pageEpoch||!doc.panels.includes(p)||p.sketch!==original||drag||tab!=='edit'||mode!=='select')return notice('編集対象が変わったため読み込みを中止しました。');
+   const sketch={asset:{id,w,h,data},...initialView,alpha:40,visible:true};
+   const check=pack(),target=check.pages[currentPage];
+   target.panels[doc.panels.indexOf(p)]={...p,sketch};
+   if(original&&!check.pages.some(d=>d.panels.some(v=>v.sketch?.assetId===original.asset.id)))check.images=check.images.filter(v=>v.id!==original.asset.id);
+   if(new Blob([JSON.stringify(check)]).size>MAX_PROJECT_BYTES){
+    if(size===800||!confirm('JSONの容量を超えます。さらに縮小しますか？'))return notice('容量超過のため追加を中止しました。');
+    continue;
+   }
+   selected={kind:'panel',id:p.id};layerMode=false;movingImage=null;openFold(p,'下絵');
+   status=(scale<1?'下絵を '+w+' × '+h+' に縮小しました。':'下絵を追加しました。')+' JSONにも含まれます。';
+   apply(()=>p.sketch=sketch);return;
+  }
+ }catch{notice('画像を読み込めませんでした。')}finally{bitmap?.close();busy=false}
+}
+function dropTarget(e){
+ const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(paper.getScreenCTM().inverse());
+ return [...doc.panels].reverse().find(p=>contains(p.pts,q.x,q.y));
+}
+for(const name of ['dragover','drop'])window.addEventListener(name,e=>{
+ if(!e.dataTransfer.types.includes('Files'))return;
+ e.preventDefault();
+ document.querySelector('#dropGuide')?.remove();
+ if(!paper.contains(e.target)||tab!=='edit'){
+  if(name==='drop')notice('編集タブでコマの内側にドロップしてください。');
+  return;
+ }
+ const p=dropTarget(e);
+ if(name==='drop')importSketch(p,e.dataTransfer.files);
+ else if(p)node('polygon',{id:'dropGuide',points:polystr(p.pts),stroke:'#058670','stroke-width':6,fill:'#40dbb555','pointer-events':'none'},overlay);
+});
+paper.addEventListener('dragleave',e=>{if(!paper.contains(e.relatedTarget))$('dropGuide')?.remove()});
+function sketchControls(parent,p){
+ const s=p.sketch,box=fold(parent,p,'下絵',s?s.visible?s.alpha+'%':'非表示':'未設定');
+ const input=make('input',box);input.type='file';input.accept='image/png,image/jpeg,image/webp';input.hidden=true;
+ input.onchange=()=>importSketch(p,input.files);
+ button(box,s?'下絵を差し替え':'下絵を追加',()=>input.click());
+ make('p',box,'コマに画像をドロップできます。下絵は非表示でもJSONに保存されます。').className='dim';
+ if(!s)return;
+ const change=patch=>apply(()=>p.sketch={...s,...patch});
+ const row=make('div',box);row.className='row';
+ button(row,s.visible?'非表示にする':'表示する',()=>{movingImage=null;change({visible:!s.visible})});
+ const move=button(row,'下絵を調整',()=>{movingImage=movingImage===p.id?null:p.id;render()});
+ move.disabled=!hasSketch(p);move.setAttribute('aria-pressed',movingImage===p.id);
+ if(movingImage===p.id)make('p',box,'コマ内をドラッグして移動。Escで終了。');
+ const fit=make('div',box);fit.className='row';
+ for(const [key,text] of [['contain','全体を表示'],['cover','コマを埋める']])button(fit,text,()=>change({...initialView,fit:key})).setAttribute('aria-pressed',s.fit===key);
+ for(const [k,title,min,max,factor] of [['alpha','不透明度',0,100,1],['zoom','倍率',10,500,100]]){
+  const label=make('label',box,title+'　'),out=make('output',label),range=make('input',label);
+  range.type='range';range.min=min;range.max=max;range.value=Math.round(s[k]*factor);out.value=range.value+'%';
+  range.oninput=()=>{out.value=range.value+'%';p.sketch={...s,[k]:+range.value/factor};draw();p.sketch=s};
+  range.onchange=()=>change({[k]:+range.value/factor});
+ }
+ button(box,'初期位置に戻す',()=>change(initialView));
+ button(box,'下絵を削除',()=>{movingImage=null;apply(()=>delete p.sketch)},'warn');
+}
+const folds=new Map();
+function openFold(o,name){folds.set(o.id+'/'+name,true)}
+function fold(parent,o,name,summary='',initial=false){
+ const el=make('details',parent),key=o.id+'/'+name;
+ el.className='fold';el.open=folds.get(key)??initial;
+ const title=make('summary',el,name);
+ make('small',title,summary);
+ el.ontoggle=()=>{if(el.isConnected){folds.set(key,el.open);if(name==='しっぽ')draw()}};
+ return make('div',el);
+}
+function switchTab(next){
+ if(drag||mode!=='select')return notice('配置を確定するか、Escで中止してください。');
+ if(next!==tab){
+  $('promptStatus').textContent='';
+  if(!refImport)$('refStatus').textContent='';
+ }
+ tab=next;movingImage=null;status='';render();
+}
+function arrange(){
+ const aside=document.querySelector('aside'),inspector=$('inspector'),o=sel();
+ if(movingImage!==o?.id||!hasSketch(o??{})||mode!=='select')movingImage=null;
+ if(mode!=='select'||drag)layerMode=false;
+ for(const id of ['edit','refs','out']){
+  $(id+'View').hidden=tab!==id;
+  $(id+'Tab').setAttribute('aria-pressed',tab===id);
+ }
+ $('tools').hidden=tab!=='edit';$('overlay').style.display=tab==='out'?'none':'';
+ $('selectedView').hidden=layerMode;$('layerView').hidden=!layerMode;
+ $('props').setAttribute('aria-pressed',!layerMode);$('listTab').setAttribute('aria-pressed',layerMode);
+ $('include').checked=!!doc.includeSketch;
+ const ids=exported(doc).map(p=>panelMark(p.label));
+ $('note').textContent='ページ '+(currentPage+1)+' ・ '+doc.canvasW+' × '+doc.canvasH+' px　'+(ids.length?'下絵 '+ids.join('、'):'下絵なし');
+ const key=[tab,currentPage,mode,selected?.id,layerMode].join(':');
+ if(aside.dataset.key!==key){aside.scrollTop=0;aside.dataset.key=key}
+ if(!status)$('hint').textContent=tab==='out'?'表示中のページを書き出します。':tab==='refs'?'紙面をクリックすると編集に戻ります。':movingImage?'下絵をドラッグして移動。Escで終了。':$('hint').textContent;
+ if(mode==='select'&&o){
+  const quick=$('quickEdit');
+  if(quick)inspector.prepend(quick);
+  if(selected.kind==='panel'){
+   const rest=Array.from(inspector.children).filter(el=>el!==quick&&!el.matches('.geometry'));
+   sketchControls(inspector,o);
+   const box=fold(inspector,o,'位置・番号・サイズ');
+   box.append(...rest);
+   inspector.append(inspector.querySelector('.geometry'));
+   const dial=[...quick.querySelectorAll('.quick-dialogue')];
+   if(dial.length)fold(quick,o,'セリフ',dial.length+' 件').append(...dial);
+  }
+ }
+}
+function setupLayout(){
+ const refs=$('refsView'),out=$('outView');
+ const studio=$('promptStudio'),[left,right]=studio.querySelectorAll('.prompt-box');
+ refs.append(studio);studio.querySelector('h2').textContent='参考画像・指示';
+ const [ref,overall,scenes]=left.children;
+ const wrap=(el,name,open=false)=>{
+  const d=document.createElement('details');el.before(d);d.className='fold';d.open=open;
+  make('summary',d,name);d.append(el);
+ };
+ wrap(overall.querySelector('fieldset'),'キーワード');
+ for(const [el,title] of [[ref,'参考画像'],[overall,'全体指定'],[scenes,'コマ別の指示']]){
+  el.querySelector('h3').remove();wrap(el,title,el===overall);
+ }
+ left.append(right.lastElementChild);
+ right.querySelector('h3').textContent='生成プロンプト';
+ out.append(right);$('downloadBar').append($('png'));$('png').textContent='このページのPNGを保存';
+ for(const id of ['edit','refs','out'])$(id+'Tab').onclick=()=>switchTab(id);
+ $('props').onclick=()=>{layerMode=false;arrangeTabs()};
+ $('listTab').onclick=()=>{layerMode=true;arrangeTabs()};
+ function arrangeTabs(){render()}
+ $('include').onchange=()=>apply(()=>doc.includeSketch=$('include').checked);
+ $('settings').append($('openTemplates'),document.querySelector('.canvas-bar'),document.querySelector('body>details'));
+ $('load').onclick=()=>{$('settings').close();$('file').click()};
+ $('config').onclick=()=>$('settings').showModal();
+ $('openTemplates').addEventListener('click',()=>$('settings').close());
+ $('canvasForm').addEventListener('submit',()=>{$('settings').close()});
+}
 function projectData(){
- stashPage();return {version:4,currentPage,pages:pages.map(p=>p.doc)};
+ return pack();
 }
 function validateProject(input){
- if(input?.version!==4&&!(input?.version===3&&Array.isArray(input.pages)))return {currentPage:0,pages:[validate(input)]};
+ unpack(input);
+ if(!([3,4,5].includes(input?.version)&&Array.isArray(input.pages)))return {currentPage:0,pages:[validate(input)]};
  if(!Array.isArray(input.pages)||input.pages.length<1||input.pages.length>MAX_PAGES||!Number.isInteger(input.currentPage)||input.currentPage<0||input.currentPage>=input.pages.length)throw Error();
- return {currentPage:input.currentPage,pages:input.pages.map(validate)};
+ return {currentPage:input.currentPage,pages:input.pages.map(d=>validate(d,input.version===5))};
 }
 function installProject(next){
  pages=next.pages.map(doc=>({doc,before:[],after:[]}));
@@ -178,8 +442,13 @@ function changeCanvas(w,h){
   doc.canvasW=w;doc.canvasH=h;
   for(const p of doc.panels)p.pts=p.pts.map(([x,y])=>[clamp(x*sx,0,W),clamp(y*sy,0,H)]);
   for(const b of doc.bubbles){
+   const geo=b.pose&&tailGeometry(b),tip=geo&&world(b,geo.tip),root=geo&&world(b,geo.root);
    b.w=clamp(b.w*sx,40,W);b.h=clamp(b.h*sy,32,H-24);
    b.x=clamp(b.x*sx,b.w/2,W-b.w/2);b.y=clamp(b.y*sy,b.h/2,H-24-b.h/2);
+   if(tip){
+    const [x,y]=localDelta(tip[0]*sx-b.x,tip[1]*sy-b.y,angleOf(b));
+    b.pose=poseTo(b,degrees(root[0]*sx-b.x,root[1]*sy-b.y)-angleOf(b),[b.x+x,b.y+y]);
+   }
   }
  });
  return true;
@@ -273,12 +542,27 @@ function renderNudge(parent){
  nudgeReadout=make('output',box);updateNudgeReadout();
 }
 function smallest(used){let i=1;while(used.has(String(i)))i++;return String(i)}
-function saveStep(old){if(JSON.stringify({...old,refs:old.refs.map(({data,...r})=>r)})!==JSON.stringify({...doc,refs:doc.refs.map(({data,...r})=>r)})||old.refs.some((r,i)=>r.data!==doc.refs[i]?.data)){before.push(old);if(before.length>80)before.shift();after=[]}}
+// 画像は不変のため、履歴の比較ではIDだけを使う。
+function comparable(d){
+ return JSON.stringify({...d,refs:d.refs.map(({data,...r})=>r),panels:d.panels.map(p=>p.sketch?
+  {...p,sketch:{...p.sketch,asset:p.sketch.asset.id}}:p)});
+}
+function saveStep(old){
+ if(comparable(old)===comparable(doc)&&!old.refs.some((r,i)=>r.data!==doc.refs[i]?.data))return false;
+ before.push(old);
+ if(before.length>80)before.shift();
+ after=[];
+ typingField=null;
+ return true;
+}
 function commitEdit(old){
  for(const items of batches(doc.bubbles)){
-  if(!items[0].chain)continue;
+  if(!items[0].chain){
+   if(!validPose(items[0],items)){doc=old;canvasNotice='';status='しっぽを紙面内で本体の外側に向けてください。';return}
+   continue;
+  }
   if(!connected(items)||!visibleTail(items,owner(items))){
-   doc=old;if(!sel())selected=null;canvasNotice='';status='連結を保てません。丸を少し重ね、記号としっぽが隠れないよう調整してください。';return;
+   doc=old;if(!sel())selected=null;canvasNotice='';status='連結を保てません。吹き出しを少し重ね、記号としっぽが隠れないよう調整してください。';return;
   }
  }
  for(const p of doc.panels)if(p.badgePos&&!fitsBadge(p,...badgePoint(p))){
@@ -286,7 +570,7 @@ function commitEdit(old){
  }
  saveStep(old);
 }
-function apply(fn){const old=clone(doc);fn();commitEdit(old);render()}
+function apply(fn){const old=clone(doc);if(status.startsWith('連結を保てません')||status.startsWith('しっぽを'))status='';fn();commitEdit(old);render()}
 function undo(back){const from=back?before:after,to=back?after:before;if(drag||!from.length)return;canvasNotice='';to.push(clone(doc));doc=from.pop();selected=null;mode='select';draft=[];render()}
 function controlMode(m){mode=m;draft=[];insertAfter=null;status='';render()}
 function group(kind,id){return node('g',{'data-kind':kind,'data-id':id})}
@@ -348,7 +632,146 @@ function ellipseDistance(b,x,y){
  const [u,v]=localDelta(x-b.x,y-b.y,angleOf(b));
  return Math.hypot(2*u/b.w,2*v/b.h);
 }
+const linkable=b=>['oval','round','square','capsule','diamond'].includes(b.shape);
+const rad=d=>d*Math.PI/180, degrees=(x,y)=>Math.atan2(y,x)*180/Math.PI;
+const world=(b,[x,y])=>{
+ const [dx,dy]=localDelta(x-b.x,y-b.y,-angleOf(b));
+ return [b.x+dx,b.y+dy];
+};
+const cross=([x,y],[u,v],[a,c])=>(u-x)*(c-y)-(v-y)*(a-x);
+const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+const area=p=>Math.abs(p.reduce((s,a,i)=>s+cross([0,0],a,p[(i+1)%p.length]),0))/2;
+// 描画と同じSVGから回転前の輪郭を取得。位置だけの変更では再計算しない。
+const outlines=new Map();
+function contour(b){
+ const key=[b.shape,b.w,b.h].join('/');
+ if(!outlines.has(key)){
+  const g=node('g',{visibility:'hidden'},paper);
+  bubblePath({...b,tail:'none',pose:null,x:0,y:0},g);
+  const el=g.lastChild,L=el.getTotalLength(),pts=[];
+  if(el.tagName==='polygon')for(const p of el.points)pts.push([p.x,p.y]);
+  else if(b.shape==='square')for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]])pts.push([u*b.w/2,v*b.h/2]);
+  else for(let i=0;i<96;i++){
+   const p=el.getPointAtLength(i*L/96);pts.push([p.x,p.y]);
+  }
+  g.remove();
+  if(outlines.size>250)outlines.clear();
+  outlines.set(key,pts);
+ }
+ return outlines.get(key).map(([x,y])=>[x+b.x,y+b.y]);
+}
+function intersection(subject,clip){
+ let poly=subject;
+ for(let i=0;i<clip.length&&poly.length;i++){
+  const a=clip[i],b=clip[(i+1)%clip.length],out=[];
+  let prev=poly.at(-1),d=cross(a,b,prev);
+  for(const pt of poly){
+   const k=cross(a,b,pt);
+   if((d<0)!==(k<0))out.push(mix(prev,pt,d/(d-k)));
+   if(k>=0)out.push(pt);
+   prev=pt;d=k;
+  }
+  poly=out;
+ }
+ return area(poly);
+}
 function connected(items){
+ if(items.every(b=>b.shape==='oval'))return legacyConnected(items);
+ const polys=items.map(b=>contour(b).map(p=>world(b,p))),areas=polys.map(area);
+ const edges=items.map(()=>[]);
+ for(let i=0;i<items.length;i++)for(let j=0;j<i;j++){
+  const a=items[i],b=items[j];
+  if(Math.hypot(a.x-b.x,a.y-b.y)<=24)return false;
+  if(Math.hypot(a.x-b.x,a.y-b.y)>(Math.hypot(a.w,a.h)+Math.hypot(b.w,b.h))/2)continue;
+  const ratio=intersection(polys[i],polys[j])/Math.min(areas[i],areas[j]);
+  if(ratio>.9999)return false;
+  if(ratio>=.03){edges[i].push(j);edges[j].push(i)}
+ }
+ const seen=new Set([0]);
+ for(const i of seen)for(const j of edges[i])seen.add(j);
+ return seen.size===items.length;
+}
+// 角度は本体基準。根元は輪郭との交点に固定する。
+function anchor(b,deg){
+ const start=[b.x,b.y],end=[b.x+5000*Math.cos(rad(deg)),b.y+5000*Math.sin(rad(deg))];
+ const pts=contour(b);
+ let distance=1;
+ for(let i=0;i<pts.length;i++){
+  const a=pts[i],c=pts[(i+1)%pts.length],d=cross(start,end,a),k=cross(start,end,c);
+  if((d<0)===(k<0))continue;
+  const p=mix(a,c,d/(d-k)),t=((p[0]-b.x)*(end[0]-b.x)+(p[1]-b.y)*(end[1]-b.y))/25000000;
+  if(t>0)distance=Math.min(distance,t);
+ }
+ return mix(start,end,distance);
+}
+function tailGeometry(b){
+ const {base,dir,len}=b.pose,root=anchor(b,base);
+ const tip=[root[0]+len*Math.cos(rad(dir)),root[1]+len*Math.sin(rad(dir))];
+ const span=clamp(530/Math.hypot(root[0]-b.x,root[1]-b.y),2,14);
+ const side=d=>mix(anchor(b,base+d),[b.x,b.y],.08);
+ return {root,tip,left:side(span),right:side(-span)};
+}
+function poseTo(b,base,tip){
+ const [x,y]=anchor(b,base),dx=tip[0]-x,dy=tip[1]-y;
+ return {base,dir:degrees(dx,dy),len:Math.hypot(dx,dy)};
+}
+function validPose(b,items,W=pageW(),H=pageH()){
+ const p=b.pose;
+ if(!p)return true;
+ if(tailOf(b)==='none'||b.shape==='innerCry'||![p.base,p.dir,p.len].every(Number.isFinite)||p.len<4||p.len>3000)return false;
+ const {root,tip,left,right}=tailGeometry(b),[x,y]=world(b,tip);
+ if(x<0||x>W||y<0||y>H)return false;
+ for(const other of items){
+  const poly=contour(other).map(pt=>world(other,pt));
+  for(const start of tailStyleOf(b)==='triangle'?[root,left,right]:[root]){
+   const from=world(b,start);
+   if(other!==b&&contains(poly,...from))return false;
+   let exited=false;
+   for(let i=1;i<=24;i++){
+    const inside=contains(poly,...mix(from,[x,y],i/24));
+    if(inside&&(other!==b||start===root||exited||i===24))return false;
+    if(!inside)exited=true;
+   }
+  }
+ }
+ return true;
+}
+function drawFreeTail(b,g,common){
+ const {root,tip,left,right}=tailGeometry(b),style=tailStyleOf(b),attrs={'data-tail':'free','data-tail-style':style};
+ if(style==='triangle')node('polygon',{...common,...attrs,points:polystr([left,tip,right])},g);
+ else if(style==='line')node('line',{...attrs,x1:root[0],y1:root[1],x2:tip[0],y2:tip[1],stroke:common.stroke,'stroke-width':3},g);
+ else for(const [t,r] of [[.27,6],[.62,4.5],[1,3]]){
+  const [cx,cy]=mix(root,tip,t),unit=Math.min(1,b.pose.len/40);
+  node('circle',{...attrs,...common,cx,cy,r:r*unit,'stroke-width':2*unit},g);
+ }
+}
+function freeTail(b){
+ const dir=({nw:-135,ne:-45,sw:135,se:45})[tailOf(b)]??135;
+ const items=members(b);
+ const x=b.w*(tailOf(b).endsWith('w')?-.33:.33),y=(b.h/2+Math.min(22,b.h*.46))*(tailOf(b).startsWith('n')?-1:1);
+ b.pose=poseTo(b,degrees(x,y),[b.x+x,b.y+y]);
+ if(validPose(b,items))return;
+ for(const delta of [0,30,-30,60,-60,90,-90,120,-120,150,-150,180]){
+  const base=dir+delta;
+  b.pose={base,dir:base,len:36};
+  if(validPose(b,items))return;
+ }
+ delete b.pose;status='しっぽの余白がありません。本体を移動してください。';
+}
+function poseControls(parent,b){
+ if(tailOf(b)==='none')return;
+ button(parent,b.pose?'定型位置に戻す':'自由調整',()=>apply(()=>{if(b.pose)delete b.pose;else freeTail(b)}));
+ if(!b.pose)return;
+ make('p',parent,'● 根元を輪郭に沿って移動。◆ 先端で向きと長さを調整。Shiftで15°刻み。').className='dim';
+ for(const [k,title,v,max] of [['base','根元の位置（°）',b.pose.base+angleOf(b),360],['dir','向き（°）',b.pose.dir+angleOf(b),360],['len','長さ（px）',b.pose.len*2,6000]]){
+  const input=document.createElement('input');input.type='number';input.min=k==='len'?8:0;input.max=max;
+  input.value=Math.round(k==='len'?v:(v%360+360)%360);
+  input.onchange=()=>{if(!input.checkValidity()||!input.value){render();return}
+   apply(()=>{const n=input.valueAsNumber;b.pose={...b.pose,[k]:k==='len'?n/2:n-angleOf(b)}})};
+  field(parent,title,input);
+ }
+}
+function legacyConnected(items){
  // 中心を結ぶ線上で、回転楕円に十分な重なりがあることを確認。
  const seen=new Set([items[0]]);
  for(const a of seen)for(const b of items){
@@ -356,15 +779,24 @@ function connected(items){
  }
  return seen.size===items.length&&items.every((a,i)=>items.slice(i+1).every(b=>Math.hypot(a.x-b.x,a.y-b.y)>24&&Math.max(ellipseDistance(a,b.x,b.y),ellipseDistance(b,a.x,a.y))>1));
 }
-function visibleTail(items,b){
+function visibleTail(items,b,W=pageW(),H=pageH()){
+ if(b.pose)return validPose(b,items,W,H);
  const tail=tailOf(b), x=b.w*(tail.endsWith('w')?-.33:.33);
  const y=(b.h/2+Math.min(22,b.h*.46))*(tail.startsWith('n')?-1:1);
  const [dx,dy]=localDelta(x,y,-angleOf(b));
- return items.every(v=>v===b||ellipseDistance(v,b.x+dx,b.y+dy)>1.04);
+ return items.every(v=>v===b||(v.shape==='oval'?ellipseDistance(v,b.x+dx,b.y+dy)>1.04:!contains(contour(v).map(pt=>world(v,pt)),b.x+dx,b.y+dy)));
 }
 function assignTail(items,target,source){
  const direction=tailOf(source),style=tailStyleOf(source);
- for(const v of items)v.tail='none';
+ const oldTip=source.pose&&world(source,tailGeometry(source).tip);
+ for(const v of items){v.tail='none';delete v.pose}
+ if(oldTip){
+  const [dx,dy]=localDelta(oldTip[0]-target.x,oldTip[1]-target.y,angleOf(target));
+  target.tail=direction;target.pose=poseTo(target,degrees(dx,dy),[target.x+dx,target.y+dy]);
+  target.tailStyle=style;
+  if(validPose(target,items))return;
+  delete target.pose;
+ }
  target.tailStyle=style;
  for(const dir of [direction,'sw','se','nw','ne']){
   if(dir==='none')continue;
@@ -398,26 +830,26 @@ function appendBubble(o,existing){
   const {x,y}=candidates.sort((a,b)=>b.score-a.score)[0];
   next.x=x;next.y=y;
  }
- if(!connected(all))return fail('記号が重ならないよう、丸の縁を少し重ねてから連結してください。');
+ if(!connected(all))return fail('記号が重ならないよう、吹き出しの縁を少し重ねてから連結してください。');
  status='';
  apply(()=>{
   if(!existing)doc.bubbles.push(next);
   const chain=o.chain||uid(),speaker=o.speaker?.trim()?o.speaker:next.speaker||'';
   all.forEach((b,rank)=>Object.assign(b,{chain,rank,speaker}));
   assignTail(all,next,owner(items)||last);
-  selected={kind:'bubble',id:next.id};
+  openFold(next,'連結');selected={kind:'bubble',id:next.id};
  });
  $('quickEdit')?.querySelector('textarea')?.focus({preventScroll:true});
 }
 function chainControls(parent,o){
- const items=members(o),box=make('div',parent);box.className='nudge-box';
- make('h3',box,'連結　'+items.map(b=>b.label).join(' → '));
+ const items=members(o),box=make('div',parent);
+
  const row=make('div',box);row.className='row';
  button(row,'続きを追加',()=>appendBubble(o));
- const others=doc.bubbles.filter(b=>b.panel===o.panel&&b.shape==='oval'&&!b.chain&&b!==o);
+ const others=doc.bubbles.filter(b=>b.panel===o.panel&&linkable(b)&&!b.chain&&b!==o);
  if(others.length){
   const select=make('select',box);
-  select.add(new Option('既存と連結（丸を重ねて選択）',''));
+  select.add(new Option('既存と連結（縁を重ねて選択）',''));
   for(const b of others)select.add(new Option(b.label+' を末尾に連結',b.id));
   select.onchange=()=>{if(select.selectedIndex)appendBubble(o,others[select.selectedIndex-1])};
  }
@@ -445,8 +877,9 @@ function bubblePath(b,g){
  const polygon=(n,radii,offset=0)=>Array.from({length:n},(_,i)=>{
   const t=offset+i*2*Math.PI/n,f=radii(i);return [x+Math.cos(t)*a*f,y+Math.sin(t)*c*f];
  });
- // Draw the tail behind the body so the attachment never leaves an internal seam.
- if(tail!=='none'){
+ // しっぽを先に描き、三角形の内側は全ての輪郭を描いた後に塗り直す。
+ if(b.pose&&tail!=='none')drawFreeTail(b,g,common);
+ else if(tail!=='none'){
   const A=[x+sx*a*.36,y+sy*c*.35], B=[x+sx*a*.66,y+sy*(c+Math.min(22,h*.46))], C=[x+sx*a*.04,y+sy*c*.54];
   const style=tailStyleOf(b), attrs={'data-tail':tail,'data-tail-style':style};
   if(style==='dots'){
@@ -481,22 +914,35 @@ function draw(){
  for(const p of doc.panels){
   const g=group('panel',p.id);
   const width=borderWidth(p);
-  node('polygon',{points:polystr(p.pts),fill:width===0?'transparent':'#fafafa',stroke:width===0?'none':'#121b29','stroke-width':width,'stroke-linejoin':'round'},g);
+  const frame=(tab!=='out'||doc.includeSketch)&&sketchFrame(p);
+  if(frame){
+   if(width)node('polygon',{points:polystr(p.pts),fill:'#fafafa'},g);
+   renderImage(p,g,frame);
+  }
+  node('polygon',{points:polystr(p.pts),fill:width===0||frame?'transparent':'#fafafa',stroke:width===0?'none':'#121b29','stroke-width':width,'stroke-linejoin':'round'},g);
   if(width===0)node('polygon',{points:polystr(p.pts),fill:'none',stroke:'#778ba1','stroke-width':2,'stroke-dasharray':'9 7','pointer-events':'none','data-border-guide':''},overlay);
  }
  for(const p of doc.panels)badge(panelMark(p.label),...badgePoint(p),group('panel',p.id));
  for(const items of batches(doc.bubbles)){
-  if(items.length===1){
-   const b=items[0],g=group('bubble',b.id);
-   bubblePath(b,node('g',{transform:bubbleTransform(b)},g));
-  }else{
-   // 全外周の描画後に内側を白で重ね、交差部分の線を消す。
-   for(const b of items){
-    const g=node('g',{transform:bubbleTransform(b)},group('bubble',b.id));
-    bubblePath(b,g);
-    g.lastChild.setAttribute('stroke-width',8);
-   }
-   for(const b of items)node('ellipse',{transform:bubbleTransform(b),cx:b.x,cy:b.y,rx:b.w/2,ry:b.h/2,fill:'white'},group('bubble',b.id));
+  // 本体と三角形の内側を最後に塗り、重なった部分の境界線だけを消す。
+  // 内側の塗りで線幅の半分が隠れるため、外側に従来の4単位を残す。
+  const interiors=[];
+  for(const b of items){
+   const g=node('g',{transform:bubbleTransform(b)},group('bubble',b.id));
+   bubblePath(b,g);
+   const triangle=g.querySelector('[data-tail-style="triangle"]');
+   if(triangle)interiors.push(triangle);
+   if(items.length>1)interiors.push(g.lastChild);
+  }
+  for(const outline of interiors){
+   outline.setAttribute('stroke-width',8);
+   const fill=outline.cloneNode(false);
+   fill.removeAttribute('data-tail');
+   fill.removeAttribute('data-tail-style');
+   fill.setAttribute('stroke','none');
+   fill.setAttribute('pointer-events','none');
+   fill.setAttribute('transform',outline.parentNode.getAttribute('transform'));
+   art.append(fill);
   }
   for(const b of items)txt(bubbleMark(b.label),b.x,b.y,Math.max(9,Math.min(b.shape==='innerCry'?b.h*.44:25,25,(b.w-14)/(bubbleMark(b.label).length*.62))),group('bubble',b.id),{fill:'#14243a'});
  }
@@ -514,6 +960,13 @@ function draw(){
   }
   else{const box=node('g',{transform:bubbleTransform(o)},overlay);node('rect',{x:o.x-o.w/2,y:o.y-o.h/2,width:o.w,height:o.h,class:'active'},box);node('circle',{cx:o.x+o.w/2,cy:o.y+o.h/2,r:10,class:'handle','data-handle':'size'},box)}
  }
+ if(mode==='select'&&o?.pose&&selected.kind==='bubble'&&folds.get(o.id+'/しっぽ')!==false){
+  const {root,tip}=tailGeometry(o),[x,y]=world(o,root),[u,v]=world(o,tip);
+  const radius=Math.min(8/(paper.getScreenCTM()?.a||1),o.pose.len*.40);
+  node('line',{x1:x,y1:y,x2:u,y2:v,stroke:'#007b74','stroke-width':2,'pointer-events':'none'},overlay);
+  node('circle',{cx:x,cy:y,r:radius,class:'handle','data-handle':'base'},overlay);
+  node('rect',{x:u-radius*.8,y:v-radius*.8,width:radius*1.6,height:radius*1.6,transform:'rotate(45 '+u+' '+v+')',class:'handle','data-handle':'tip'},overlay);
+ }
  if(mode==='insert'&&draft.length){node('circle',{cx:draft[0][0],cy:draft[0][1],r:9,fill:'#007b74'},overlay)}
  else if(draft.length){node('polyline',{points:polystr(draft),fill:'none',stroke:'#007b74','stroke-width':4,'stroke-dasharray':'9 6'},overlay);draft.forEach(([x,y])=>node('circle',{cx:x,cy:y,r:8,fill:'#007b74'},overlay))}
 }
@@ -521,6 +974,8 @@ function make(tag,parent,value){const e=document.createElement(tag);if(value)e.t
 function button(parent,name,fn,cls){const e=make('button',parent,name);if(cls)e.className=cls;e.onclick=fn;return e}
 function field(parent,title,input){const l=make('label',parent,title);l.append(input)}
 function render(){
+ typingField=null;
+ $('save').disabled=!!drag;
  const W=pageW(),H=pageH();
  paper.setAttribute('viewBox',`0 0 ${W} ${H}`);
  paper.setAttribute('width',W);paper.setAttribute('height',H);
@@ -532,13 +987,16 @@ function render(){
  $('undo').disabled=!before.length;$('redo').disabled=!after.length;
  sceneFields=new Map();nudgeReadout=null;
  const anchor=lookup('panel',insertAfter);
- const hints={badge:'番号を置く位置をクリック。Escで中止。',insert:anchor?`コマ ${panelMark(anchor.label)} の次に四角コマを挿入します。すべてのコマ番号が一覧順に振り直されます。${draft.length?' 反対側の角をクリック。':' 最初の角をクリック。'}`:'挿入を中止してコマを選び直してください。',select:'コマや吹き出しをクリックして選択。ドラッグで移動できます。',poly:`紙面をクリックして頂点を追加：${draft.length}点。3点以上で確定。`,bubble:'吹き出しを置きたいコマの内側をクリック。'};
+ const hints={badge:'番号を置く位置をクリック。Escで中止。',insert:anchor?`コマ ${panelMark(anchor.label)} の次に四角コマを挿入します。すべてのコマ番号が一覧順に振り直されます。${draft.length?' 反対側の角をクリック。':' 最初の角をクリック。'}`:'挿入を中止してコマを選び直してください。',select:selectionHint,poly:`紙面をクリックして頂点を追加：${draft.length}点。3点以上で確定。`,bubble:'吹き出しを置きたいコマの内側をクリック。'};
  $('hint').textContent=status||hints[mode];
  const i=$('inspector'), ls=$('layers'), o=sel();i.replaceChildren();ls.replaceChildren();
  if(mode==='bubble'){
   const s=document.createElement('select');for(const [k,v] of Object.entries(shapes))s.add(new Option(v,k));s.value=shape;s.onchange=()=>shape=s.value;field(i,'吹き出しの形',s);
  }else if(mode==='badge')make('p',i,'番号全体が入る場所をクリックしてください。');else if(mode==='insert')make('p',i,'紙面で対角の2点をクリックしてください。配置が確定するまで、番号は変わりません。');
- else if(!o)make('p',i,'紙面や一覧から編集する項目を選択してください。');
+ else if(!o){
+  make('p',i,'紙面や一覧から項目を選択してください。コマに画像をドロップすると下絵を追加できます。');
+  button(i,'テンプレートから始める',openTemplates,'primary');
+ }
  else{
   const kind=selected.kind, inspector=i;
   if(mode==='select'&&kind==='panel'){
@@ -607,18 +1065,20 @@ function render(){
  }
  if(!doc.panels.length)make('p',ls,'テンプレートを選ぶか、四角コマ・多角形コマを追加してください。');
  for(const p of orderedPanels(doc)){const el=button(ls,'コマ '+p.label,()=>choose('panel',p.id),'item');el.setAttribute('aria-pressed',selected?.id===p.id);
- for(const b of doc.bubbles.filter(b=>b.panel===p.id)){const be=button(ls,'吹き出し '+p.label+'-'+b.label,()=>choose('bubble',b.id),'item sub');be.setAttribute('aria-pressed',selected?.id===b.id)}}
- renderPrompt();
+ const children=batches(doc.bubbles.filter(b=>b.panel===p.id)).flat();
+ if(!children.length)continue;
+ const groupBox=fold(ls,p,'吹き出し一覧',children.length+' 件',children.some(b=>b.id===selected?.id)||doc.panels.length<=4);
+ for(const b of children){const be=button(groupBox,'吹き出し '+p.label+'-'+b.label,()=>choose('bubble',b.id),'item sub');be.setAttribute('aria-pressed',selected?.id===b.id)}}
+ renderPrompt();arrange();
 }
 function bubbleAppearance(parent,o){
- const box=make('div',parent);box.className='nudge-box';
- make('h3',box,'吹き出しの形・しっぽ・回転');
+ const box=fold(parent,o,'形・回転',shapes[o.shape],true);
  const shapeInput=document.createElement('select');
  for(const [k,v] of Object.entries(shapes))shapeInput.add(new Option(v,k));
- shapeInput.disabled=!!o.chain;
+ if(o.chain)for(const opt of shapeInput.options)opt.disabled=!linkable({shape:opt.value});
  shapeInput.value=o.shape;shapeInput.onchange=()=>apply(()=>{
   o.shape=shapeInput.value;
-  if(o.shape==='innerCry'){o.tail='none';o.intensity??='standard'}
+  if(o.shape==='innerCry'){delete o.pose;o.tail='none';o.intensity??='standard'}
  });
  field(box,'吹き出しの形',shapeInput);
  if(o.shape==='innerCry'){
@@ -627,17 +1087,20 @@ function bubbleAppearance(parent,o){
   intensity.value=o.intensity??'standard';intensity.onchange=()=>apply(()=>o.intensity=intensity.value);
   field(box,'効果線の強さ',intensity);
  }
- if(o.shape==='oval')chainControls(parent,o);
+ if(linkable(o))chainControls(fold(parent,o,'連結',members(o).map(b=>b.label).join(' → ')),o);
  if(o.shape!=='innerCry'&&(!o.chain||tailOf(o)!=='none')){
+ const tailBox=fold(parent,o,'しっぽ',o.pose?'自由調整':tails[tailOf(o)],!!o.pose);
  const tailInput=document.createElement('select');
  for(const [k,v] of Object.entries(tails))if(!o.chain||k!=="none")tailInput.add(new Option(v,k));
- tailInput.value=tailOf(o);tailInput.onchange=()=>apply(()=>o.tail=tailInput.value);
- field(box,'しっぽの位置（回転前の向き）',tailInput);
+ tailInput.value=tailOf(o);tailInput.onchange=()=>apply(()=>{delete o.pose;o.tail=tailInput.value});
+ field(tailBox,'しっぽの位置（回転前の向き）',tailInput);
+ tailInput.parentElement.hidden=!!o.pose;
  const tailStyleInput=document.createElement('select');
  for(const [k,v] of Object.entries(tailStyles))tailStyleInput.add(new Option(v,k));
  tailStyleInput.value=tailStyleOf(o);tailStyleInput.disabled=tailOf(o)==='none';
  tailStyleInput.onchange=()=>apply(()=>o.tailStyle=tailStyleInput.value);
- field(box,'しっぽの形',tailStyleInput);
+ field(tailBox,'しっぽの形',tailStyleInput);
+ poseControls(tailBox,o);
  }
  const angle=document.createElement('input');angle.type='number';angle.min=-180;angle.max=180;angle.step=1;angle.value=angleOf(o);
  angle.onchange=()=>{const n=angle.valueAsNumber;if(Number.isInteger(n)&&n>=-180&&n<=180)apply(()=>o.angle=n);else angle.value=angleOf(o)};
@@ -647,7 +1110,7 @@ function bubbleAppearance(parent,o){
   button(controls,label,()=>apply(()=>{o.angle=delta?((angleOf(o)+delta+540)%360)-180:0}));
  }
 }
-function choose(kind,id){mode='select';draft=[];status='';selected={kind,id};render()}
+function choose(kind,id){layerMode=false;movingImage=null;mode='select';draft=[];status='';selected={kind,id};render()}
 function beginInsert(id){
  if(drag||!lookup('panel',id)||doc.panels.length>=200)return;
  insertAfter=id;mode='insert';draft=[];status='';render();
@@ -684,8 +1147,12 @@ function remove(){if(!sel())return;const {kind,id}=selected;selected=null;status
  }})}
 function pt(e){const W=pageW(),H=pageH(), p=paper.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(paper.getScreenCTM().inverse());return [clamp(Math.round(q.x),0,W),clamp(Math.round(q.y),0,H)]}
 paper.addEventListener('pointerdown',e=>{
- if(e.button!==0||drag)return;
+ if(e.button!==0||drag||tab==='out')return;
+ if(tab==='refs'){tab='edit';const g=e.target.closest('[data-kind]');if(g)choose(g.dataset.kind,g.dataset.id);else render();return}
+ layerMode=false;
  if(document.activeElement.matches('#inspector input:not([type=text])'))document.activeElement.blur();
+ const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(paper.getScreenCTM().inverse());
+ if(!inRange(q.x,pageW())||!inRange(q.y,pageH()))return;
  const [x,y]=pt(e),W=pageW(),H=pageH();status='';
  if(mode==='badge'){
   const p=sel();
@@ -702,18 +1169,34 @@ paper.addEventListener('pointerdown',e=>{
   const b={id:uid(),panel:p.id,label:bubbleNext(new Set(doc.bubbles.filter(b=>b.panel===p.id).map(b=>b.label))),shape,intensity:'standard',tail:shape==='innerCry'?'none':'sw',tailStyle:'triangle',angle:0,x:clamp(x,80,W-80),y:clamp(y,55,H-80),w:150,h:90};
   selected={kind:'bubble',id:b.id};mode='select';apply(()=>doc.bubbles.push(b));return;
  }
- const h=e.target.hasAttribute('data-badge')?'badge':e.target.getAttribute('data-handle'), g=e.target.closest('[data-kind]');
+ const moving=movingImage&&sel()?.sketch&&contains(sel().pts,x,y);
+ if(!moving)movingImage=null;
+ const h=moving?'sketch':e.target.hasAttribute('data-badge')?'badge':e.target.getAttribute('data-handle'), g=e.target.closest('[data-kind]');
  if(h===null&&!g){selected=null;render();return}
- if(g)selected={kind:g.dataset.kind,id:g.dataset.id};
+ if(g&&!moving)selected={kind:g.dataset.kind,id:g.dataset.id};
  paper.focus?.({preventScroll:true});
  const o=sel();if(!o)return;
- drag={pointer:e.pointerId,x,y,h,start:clone(o),old:clone(doc),kind:selected.kind};
+ drag={pointer:e.pointerId,x,y,h,start:o.pts?{...o,pts:o.pts.map(pt=>pt.slice())}:clone(o),old:clone(doc),kind:selected.kind};
  paper.setPointerCapture(e.pointerId);render();
 });
 paper.addEventListener('pointermove',e=>{
  if(!drag||drag.pointer!==e.pointerId)return;
  const W=pageW(),H=pageH(), [x,y]=pt(e), d=drag, s=d.start, o=sel();if(!o)return;
- if(d.kind==='panel'){
+ if(d.h==='sketch'){
+  const [l,t,r,b]=bounds(s.pts);
+  o.sketch={...s.sketch,u:clamp(s.sketch.u+(x-d.x)/Math.max(1,r-l),-5,5),v:clamp(s.sketch.v+(y-d.y)/Math.max(1,b-t),-5,5)};
+ }else if(d.h==='base'||d.h==='tip'){
+  const {root,tip}=tailGeometry(s);
+  const [mx,my]=localDelta(x-d.x,y-d.y,angleOf(s)),origin=d.h==='base'?root:tip;
+  const dx=origin[0]+mx-s.x,dy=origin[1]+my-s.y;
+  const previous=o.pose;
+  if(d.h==='base')o.pose=poseTo(s,degrees(dx,dy),tip);
+  else{
+   o.pose=poseTo(s,s.pose.base,[s.x+dx,s.y+dy]);
+   if(e.shiftKey)o.pose.dir=Math.round((o.pose.dir+angleOf(s))/15)*15-angleOf(s);
+  }
+  if(!validPose(o,members(o))){o.pose=previous;notice('しっぽを本体の外側に向けてください。')}else notice('');
+ }else if(d.kind==='panel'){
   if(d.h==='badge'){
    const [u,v]=badgePoint(s);
    status=placeBadge(o,u+x-d.x,v+y-d.y)?'':'番号全体が入る位置まで移動してください。';
@@ -739,27 +1222,27 @@ paper.addEventListener('pointerup',e=>finish(e,false));paper.addEventListener('p
 $('select').onclick=()=>controlMode('select');$('poly').onclick=()=>controlMode('poly');$('bubble').onclick=()=>controlMode('bubble');
 $('rect').onclick=()=>{const j=doc.panels.length%9,x=32+(j%3)*250,y=42+Math.floor(j/3)*340;addPanel([[x,y],[x+226,y],[x+226,y+300],[x,y+300]].map(([a,b])=>[a*pageW()/BASE_W,b*pageH()/BASE_H]))};
 $('cancel').onclick=()=>controlMode('select');$('closePoly').onclick=closePoly;$('undo').onclick=()=>undo(true);$('redo').onclick=()=>undo(false);
-window.addEventListener('keydown',e=>{if($('templatesDialog').open)return;if(e.target.matches('input,select,textarea,[contenteditable=true]'))return;
+window.addEventListener('keydown',e=>{if($('templatesDialog').open||$('settings').open||tab!=='edit'||e.isComposing)return;if(e.target.matches('input,select,textarea,[contenteditable=true]'))return;
  if(Object.hasOwn(arrows,e.key)&&!e.ctrlKey&&!e.metaKey&&(e.target===paper||e.target===document.body||e.target.closest?.('.nudge-box'))){
   if(nudgePanel(e.key,e.shiftKey,e.altKey?10:1))e.preventDefault();
   return;
  }
  if(e.target.matches('button')&&e.key==='Enter')return;
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo(!e.shiftKey)}
- else if(e.key==='Escape'){if(drag)finish({pointerId:drag.pointer},true);controlMode('select')}else if(e.key==='Enter'&&mode==='poly'){e.preventDefault();closePoly()}else if(e.key==='Delete'&&mode==='select'&&sel())remove()});
+ else if(e.key==='Escape'){movingImage=null;if(drag)finish({pointerId:drag.pointer},true);controlMode('select')}else if(e.key==='Enter'&&mode==='poly'){e.preventDefault();closePoly()}else if(e.key==='Delete'&&mode==='select'&&sel())remove()});
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}
 $('save').onclick=()=>{
+ if(drag)return notice('ドラッグを終えてから保存してください。');
  const blob=new Blob([JSON.stringify(projectData())],{type:'application/json'});
- if(blob.size>MAX_PROJECT_BYTES){status='JSONが128 MBを超えています。参考画像を減らしてから保存してください。';render();return}
- download(blob,'komawari-project.json');$('hint').textContent='保存したJSONはv1.2以降で開いてください。';
+ if(blob.size>MAX_PROJECT_BYTES){status='JSONが128 MBを超えています。下絵や参考画像を減らしてから保存してください。';render();return}
+ download(blob,'komawari-project.json');$('hint').textContent='保存したJSONはv1.3以降で開いてください。';
 };
-$('load').onclick=()=>$('file').click();
 $('canvasForm').onsubmit=e=>{e.preventDefault();changeCanvas($('canvasW').valueAsNumber,$('canvasH').valueAsNumber)};
 $('portrait').onclick=()=>changeCanvas(1600,2240);
 $('landscape').onclick=()=>changeCanvas(2240,1600);
 const inRange=(v,max)=>Number.isFinite(v)&&v>=0&&v<=max;
-function validate(d){
- if(![1,2,3].includes(d?.version)||!Array.isArray(d.panels)||!Array.isArray(d.bubbles)||d.panels.length>200||d.bubbles.length>500)throw Error();
+function validate(d,allowImages=false){
+ if(![1,2,3,4].includes(d?.version)||!Array.isArray(d.panels)||!Array.isArray(d.bubbles)||d.panels.length>200||d.bubbles.length>500)throw Error();
  const canvasW=d.canvasW===undefined?1600:d.canvasW,canvasH=d.canvasH===undefined?2240:d.canvasH;
  if(!validSize(canvasW)||!validSize(canvasH))throw Error();
  const W=canvasW/2,H=canvasH/2,eps=1e-7;
@@ -783,21 +1266,23 @@ function validate(d){
  }
  for(const p of d.panels)if(p.badgePos!==undefined&&(!inRange(p.badgePos?.u,1)||!inRange(p.badgePos?.v,1)))throw Error();
  for(const b of d.bubbles){
+  if(b.pose!==undefined&&(!b.pose||Math.abs(b.pose.base)>3600||Math.abs(b.pose.dir)>3600||![b.pose.base,b.pose.dir,b.pose.len].every(Number.isFinite)))throw Error();
   if(b.chain!==undefined&&(typeof b.chain!=='string'||!b.chain))throw Error();
   if(b.intensity!==undefined&&!['standard','strong'].includes(b.intensity))throw Error();
  }
- const page={version:3,canvasW,canvasH,panels:d.panels.map(p=>({id:p.id,label:p.label,pts:p.pts,badgePos:p.badgePos,scene:asText(p.scene),border:Number.isInteger(p.border)&&p.border>=0&&p.border<=MAX_BORDER?p.border:DEFAULT_BORDER})),bubbles:d.bubbles.map(b=>({id:b.id,panel:b.panel,label:bubbleMark(b.label),shape:b.shape,chain:b.chain,rank:b.rank,intensity:b.intensity??"standard",tail:b.shape==="innerCry"?"none":Object.hasOwn(tails,b.tail)?b.tail:'sw',tailStyle:tailStyleOf(b),angle:Number.isInteger(b.angle)&&b.angle>=-180&&b.angle<=180?b.angle:0,x:b.x,y:b.y,w:b.w,h:b.h,speaker:asText(b.speaker),dialogue:asText(b.dialogue)})),refs:refs.map(r=>({name:r.name,role:r.role,data:r.data})),overall:asText(d.overall),keywords:keywords.map(({id,text,on})=>({id,text:text.trim(),on})),template:typeof d.template==='string'?d.template:null};
+ const page={version:4,includeSketch:allowImages&&d.includeSketch===true,canvasW,canvasH,panels:d.panels.map(p=>({id:p.id,label:p.label,pts:p.pts,badgePos:p.badgePos,sketch:allowImages?p.sketch:undefined,scene:asText(p.scene),border:Number.isInteger(p.border)&&p.border>=0&&p.border<=MAX_BORDER?p.border:DEFAULT_BORDER})),bubbles:d.bubbles.map(b=>({id:b.id,panel:b.panel,label:bubbleMark(b.label),shape:b.shape,pose:b.pose,chain:b.chain,rank:b.rank,intensity:b.intensity??"standard",tail:b.shape==="innerCry"?"none":Object.hasOwn(tails,b.tail)?b.tail:'sw',tailStyle:tailStyleOf(b),angle:Number.isInteger(b.angle)&&b.angle>=-180&&b.angle<=180?b.angle:0,x:b.x,y:b.y,w:b.w,h:b.h,speaker:asText(b.speaker),dialogue:asText(b.dialogue)})),refs:refs.map(r=>({name:r.name,role:r.role,data:r.data})),overall:asText(d.overall),keywords:keywords.map(({id,text,on})=>({id,text:text.trim(),on})),template:typeof d.template==='string'?d.template:null};
  for(const items of batches(page.bubbles)){
   const first=items[0];
-  if(!first.chain)continue;
-  if(items.length<2||items.length>26||items.some((b,i)=>b.rank!==i||b.shape!=='oval'||b.panel!==first.panel||b.speaker!==first.speaker)
-    ||items.filter(b=>tailOf(b)!=='none').length!==1||!connected(items)||!visibleTail(items,owner(items)))throw Error();
+  if(!first.chain){if(!validPose(first,items,W,H))throw Error();continue}
+  if(items.some(b=>b.pose&&b!==owner(items)))throw Error();
+  if(items.length<2||items.length>26||items.some((b,i)=>b.rank!==i||!linkable(b)||b.panel!==first.panel||b.speaker!==first.speaker)
+    ||items.filter(b=>tailOf(b)!=='none').length!==1||!connected(items)||!visibleTail(items,owner(items),W,H))throw Error();
  }
  return page;
 }
-$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>MAX_PROJECT_BYTES)throw Error();const next=validateProject(JSON.parse(await f.text()));if(!drag)installProject(next)}catch{status='このJSONは開けませんでした。現在の紙面は保持しています。';render()}};
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>MAX_PROJECT_BYTES)throw Error();const next=validateProject(JSON.parse(await f.text()));await checkImages(next);if(!drag){tab="edit";installProject(next)}}catch{status='このJSONは開けませんでした。現在の紙面は保持しています。';render()}};
 $('png').onclick=()=>{
- const page=currentPage+1,multi=pages.length>1,W=pageW(),H=pageH(),svg=paper.cloneNode(true);svg.removeAttribute('style');svg.querySelector('#overlay').remove();svg.setAttribute('width',W);svg.setAttribute('height',H);
+ const page=currentPage+1,multi=pages.length>1,W=pageW(),H=pageH(),svg=paper.cloneNode(true);svg.removeAttribute('style');if(!doc.includeSketch)svg.querySelectorAll('image').forEach(el=>el.remove());svg.querySelector('#overlay').remove();svg.setAttribute('width',W);svg.setAttribute('height',H);
  const u=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml;charset=utf-8'})),img=new Image();
  const fail=()=>{status='PNGを書き出せませんでした。';render()};
  img.onload=()=>{URL.revokeObjectURL(u);const canvas=document.createElement('canvas');canvas.width=W*2;canvas.height=H*2;canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);canvas.toBlob(b=>b?download(b,!multi?'komawari-layout.png':`komawari-p${page}-layout.png`):fail(),'image/png')};
@@ -835,6 +1320,8 @@ function promptText(d=doc){
  const own=d.overall.trim(), existing=new Set(own.split(/\r?\n/).map(line=>line.trim()));
  const chosen=(d.keywords??[]).filter(k=>k.on&&!existing.has(k.text)).map(k=>k.text);
  parts.push('【全体指定】\n'+([own,...chosen].filter(Boolean).join('\n')||'（指定なし）'));
+ const sketches=exported(d);
+ if(sketches.length)parts.push('【下絵】'+sketches.map(p=>panelMark(p.label)).join('、')+'の下絵を構図・姿勢の参考にし、ラフ線は残さないでください。');
  const scene=orderedPanels(d).map(p=>{
   const b=d.bubbles.filter(x=>x.panel===p.id);
   const body=(p.scene??'').trim();
@@ -852,9 +1339,24 @@ function promptText(d=doc){
  return parts.join('\n\n');
 }
 function preview(){ $('promptOut').value=promptText(); }
+// 同じ欄の連続入力を履歴1件にまとめる。IME変換中も入力欄を作り直さない。
+let typingField=null;
+function bindTextHistory(input,update){
+ input.onblur=()=>{if(typingField===input)typingField=null};
+ input.oninput=()=>{
+  const old=typingField===input?null:clone(doc);
+  update(input.value);
+  if(old&&saveStep(old)){
+   typingField=input;
+   $('undo').disabled=!before.length;
+   $('redo').disabled=!after.length;
+  }
+  preview();
+ };
+}
 function editorField(parent,title,value,fn,multi=true){
  const e=document.createElement(multi?'textarea':'input');if(multi)e.rows=2;else e.type='text';e.value=value??'';field(parent,title,e);
- e.oninput=()=>{fn(e.value);preview()};return e;
+ bindTextHistory(e,fn);return e;
 }
 function sceneField(parent,title,o,key,multi=true){
  const id=JSON.stringify([o.id,key]);
@@ -930,11 +1432,12 @@ function renderPrompt(){
   button(bar,'この画像を保存',async()=>{const resp=await fetchImageBlob(r.data);download(resp,String(i+2).padStart(2,'0')+'-'+r.name)});
   button(bar,'外す',()=>apply(()=>doc.refs.splice(i,1)),'warn');
  }
- if(!doc.panels.length)make('p',sr,'紙面にコマを作ると、入力欄がここに並びます。');
+ if(!doc.panels.length)make('p',sr,'紙面にコマを作ると、各コマの編集ボタンがここに並びます。');
  for(const p of orderedPanels(doc)){
-  const row=make('div',sr);row.className='scene-row';make('h3',row,'コマ '+panelMark(p.label));
-  sceneField(row,'描写・構図',p,'scene').placeholder='空欄の場合はそのコマを空欄と指定';
-  for(const b of batches(doc.bubbles.filter(b=>b.panel===p.id)).flat())dialogueFields(row,b,'dialogue');
+  const row=make('div',sr);row.className='scene-row';
+  button(row,'コマ '+panelMark(p.label)+' を編集',()=>{tab='edit';choose('panel',p.id)},'item');
+  make('p',row,p.scene||'描写なし');
+  for(const b of batches(doc.bubbles.filter(b=>b.panel===p.id)).flat())button(row,b.label+'　'+(b.dialogue||'セリフなし'),()=>{tab='edit';choose('bubble',b.id)},'item');
  }
  preview();
 }
@@ -944,18 +1447,54 @@ async function isImage(f){
  return f.type==='image/png'?sig(0,[137,80,78,71,13,10,26,10]):f.type==='image/jpeg'?sig(0,[255,216,255]):sig(0,[82,73,70,70])&&sig(8,[87,69,66,80]);
 }
 function readRef(f){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({name:f.name,role:'',data:reader.result});reader.onerror=reject;reader.readAsDataURL(f)})}
-$('overall').oninput=e=>{doc.overall=e.target.value;preview()};
-$('guideTemplate').oninput=e=>{doc.template=e.target.value;preview()};
+bindTextHistory($('overall'),value=>doc.overall=value);
+bindTextHistory($('guideTemplate'),value=>doc.template=value);
 $('resetGuide').onclick=()=>apply(()=>doc.template=null);
 $('addRef').onclick=()=>$('refFiles').click();
+let refImport=null;
+function cancelRefImport(){
+ $('refStatus').textContent=refImport?'ページまたは作品の切り替えにより、参考画像の追加を中止しました。':'';
+ refImport=null;
+ $('addRef').disabled=false;
+}
 $('refFiles').onchange=async e=>{
- const files=Array.from(e.target.files);e.target.value='';let skipped=0;const refs=[];
- for(const f of files){
-  if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>3000000||doc.refs.length+refs.length>=12){skipped++;continue}
-  try{if(!await isImage(f)){skipped++;continue}refs.push(await readRef(f))}catch{skipped++}
+ const files=Array.from(e.target.files);
+ e.target.value='';
+ if(!files.length||refImport)return;
+ const task={target:doc,epoch:pageEpoch},refs=[],result=$('refStatus');
+ refImport=task;
+ $('addRef').disabled=true;
+ result.textContent='参考画像を確認しています…';
+ try{
+  for(const f of files){
+   if(refImport!==task||task.target.refs.length+refs.length>=12)break;
+   if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>3000000)continue;
+   try{
+    await checkReference(f);
+    if(refImport!==task)return;
+    refs.push(await readRef(f));
+   }catch{continue}
+  }
+  if(refImport!==task)return;
+  if(doc!==task.target||pageEpoch!==task.epoch||drag){
+   result.textContent='編集中の状態が変わったため、参考画像の追加を中止しました。';
+   return;
+  }
+  if(refs.length){
+   const check=pack();
+   check.pages[currentPage].refs=doc.refs.concat(refs);
+   if(new Blob([JSON.stringify(check)]).size>MAX_PROJECT_BYTES){
+    result.textContent='保存容量の上限（128 MiB）を超えるため、追加を中止しました。';
+    return;
+   }
+   apply(()=>doc.refs.push(...refs));
+  }
+  const skipped=files.length-refs.length;
+  result.textContent=(refs.length?'参考画像を'+refs.length+'枚追加しました。':'')+
+   (skipped?skipped+'枚を追加できませんでした。画像の破損・形式・容量・枚数を確認してください（PNG/JPEG/WebP、1枚3 MBまで、最大12枚）。':'');
+ }finally{
+  if(refImport===task){refImport=null;$('addRef').disabled=false}
  }
- if(refs.length)apply(()=>doc.refs.push(...refs.slice(0,12-doc.refs.length)));
- $('promptStatus').textContent=skipped?'一部を追加できませんでした。PNG/JPEG/WebP、1枚3MBまで、最大12枚です。':refs.length?'参考画像を追加しました。':'';
 };
 $('copyPrompt').onclick=async()=>{
  const out=$('promptOut');let ok=false;
@@ -989,7 +1528,7 @@ function setTemplateChoice(idx){
  const choice=layoutTemplates[idx];
  $('useTemplate').disabled=!choice;
  $('templateSummary').textContent=choice?choice.name+' · '+choice.pts.length+'コマ':'テンプレートを選んでください。';
- $('templateWarning').textContent=(doc.panels.length||draft.length)?'適用すると現在のコマ・吹き出し・各コマの文章が置き換わります。参考画像と全体指定は残り、元に戻すこともできます。':'';
+ $('templateWarning').textContent=(doc.panels.length||draft.length)?'適用すると現在のコマ・下絵・吹き出し・各コマの文章が置き換わります。参考画像と全体指定は残り、元に戻すこともできます。':'';
 }
 function openTemplates(){
  const W=pageW(),H=pageH(),grid=$('templateGrid');grid.replaceChildren();
@@ -1007,6 +1546,7 @@ function openTemplates(){
  setTemplateChoice(-1);$('templatesDialog').showModal();
 }
 function applyTemplate(idx){
+ tab='edit';layerMode=false;
  const choice=layoutTemplates[idx];if(!choice)return false;
  mode='select';selected=null;draft=[];status=choice.name+'を適用しました。コマを選ぶと編集できます。';
  apply(()=>{doc.panels=choice.pts.map((pts,i)=>({id:uid(),label:String(i+1),pts:pts.map(([x,y])=>[x*pageW()/BASE_W,y*pageH()/BASE_H]),scene:''}));doc.bubbles=[];});
@@ -1016,5 +1556,7 @@ $('openTemplates').onclick=openTemplates;
 $('closeTemplates').onclick=()=>$('templatesDialog').close();
 $('useTemplate').onclick=()=>{if(applyTemplate(pickedTemplate))$('templatesDialog').close()};
 
+setupLayout();
+new ResizeObserver(()=>document.documentElement.style.setProperty('--top',document.querySelector('.workspace').getBoundingClientRect().top+scrollY+'px')).observe(document.querySelector('.toolbar'));
 render();
 </script></html>
