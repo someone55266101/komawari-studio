@@ -10,7 +10,7 @@ HTMLファイル1つで動きます。インストール・ログイン・APIキ
 2. 保存した `komawari-studio.html` を Chrome や Edge で開きます。
 3. 「テンプレートから始める」で見本を選ぶか、四角形や多角形のコマを追加します。
 
-配布用ZIPには、詳しい手順をまとめた [操作説明.txt](komawari-studio/操作説明.txt) も入っています。
+配布用ZIPには、詳しい手順をまとめた [操作説明.txt](komawari-studio/操作説明.txt) も入っています。旧版を含む配布用ZIPは [GitHub Releases](https://github.com/someone55266101/komawari-studio/releases) からダウンロードできます。
 
 ## 主な機能
 
@@ -89,3 +89,13 @@ PNGとプロンプトは**表示中のページ分だけ**を書き出します�
 | Enter / Esc | 多角形コマを確定 / 配置を中止 |
 | Delete | 選択中の項目を削除 |
 | Ctrl + Z（Macは⌘ + Z） | 元に戻す。Shift併用でやり直し |
+
+## 開発・配布
+
+配布用ZIPは GitHub Releases の各バージョンに添付します。ZIPの直下には `komawari-studio.html` と `操作説明.txt` を入れ、生成したZIPはGitの管理対象から外します。
+
+テストには Python、Playwright、Chromium、Pillow が必要です。リポジトリのルートで次のコマンドを実行すると、現在のソースから一時フォルダにZIPを作り、`tests/` の動作確認と回帰テストを実行します。終了後に一時ファイルは自動で削除されます。
+
+```sh
+python tools/test_release.py
+```
