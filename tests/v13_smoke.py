@@ -105,6 +105,31 @@ def check(page):
     for tab in ["refs", "edit", "out"]:
         page.click("#" + tab + "Tab")
         assert evaluate("document.documentElement.scrollWidth<=innerWidth")
+    # A triangle must open into the body, including when another bubble is linked.
+    page.set_viewport_size({"width": 1366, "height": 768})
+    evaluate("""()=>{
+      const panel=doc.panels[0].id;
+      doc.includeSketch=false;
+      const base={panel,shape:'square',w:150,h:90,angle:0,tailStyle:'triangle',tail:'sw'};
+      doc.bubbles=[
+        {...base,id:'a',x:220,y:200,label:'A'},
+        {...base,id:'b',x:400,y:400,label:'B',chain:'bc',rank:0,
+          pose:{base:90,dir:90,len:48}},
+        {...base,id:'c',x:510,y:400,label:'C',chain:'bc',rank:1,tail:'none'}
+      ];
+      render();
+    }""")
+    image = png()
+    for x, y in [(186, 245), (400, 445)]:
+        # Interior along the join, with black side walls on both sides.
+        for dy in range(-5, 6):
+            assert min(image.getpixel((2*x, 2*y+dy))) > 245
+        for side in [-1, 1]:
+            assert any(max(image.getpixel((2*x+side*dx, 2*y))) < 80 for dx in range(5, 35))
+        assert evaluate("""([x,y])=>{
+          const p=new DOMPoint(x,y).matrixTransform(paper.getScreenCTM());
+          return document.elementsFromPoint(p.x,p.y).some(e=>e.hasAttribute('data-tail'));
+        }""", [x,y])
     assert not errors, errors
 
 

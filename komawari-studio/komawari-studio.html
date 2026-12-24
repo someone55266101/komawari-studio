@@ -877,7 +877,7 @@ function bubblePath(b,g){
  const polygon=(n,radii,offset=0)=>Array.from({length:n},(_,i)=>{
   const t=offset+i*2*Math.PI/n,f=radii(i);return [x+Math.cos(t)*a*f,y+Math.sin(t)*c*f];
  });
- // Draw the tail behind the body so the attachment never leaves an internal seam.
+ // しっぽを先に描き、三角形の内側は全ての輪郭を描いた後に塗り直す。
  if(b.pose&&tail!=='none')drawFreeTail(b,g,common);
  else if(tail!=='none'){
   const A=[x+sx*a*.36,y+sy*c*.35], B=[x+sx*a*.66,y+sy*(c+Math.min(22,h*.46))], C=[x+sx*a*.04,y+sy*c*.54];
@@ -924,21 +924,25 @@ function draw(){
  }
  for(const p of doc.panels)badge(panelMark(p.label),...badgePoint(p),group('panel',p.id));
  for(const items of batches(doc.bubbles)){
-  if(items.length===1){
-   const b=items[0],g=group('bubble',b.id);
-   bubblePath(b,node('g',{transform:bubbleTransform(b)},g));
-  }else{
-   // 全外周の描画後に内側を白で重ね、交差部分の線を消す。
-   for(const b of items){
-    const g=node('g',{transform:bubbleTransform(b)},group('bubble',b.id));
-    bubblePath(b,g);
-    g.lastChild.setAttribute('stroke-width',8);
-   }
-   for(const b of items){
-    const g=node('g',{transform:bubbleTransform(b)},group('bubble',b.id));
-    bubblePath({...b,tail:'none',pose:null},g);
-    g.lastChild.setAttribute('stroke','none');
-   }
+  // 本体と三角形の内側を最後に塗り、重なった部分の境界線だけを消す。
+  // 内側の塗りで線幅の半分が隠れるため、外側に従来の4単位を残す。
+  const interiors=[];
+  for(const b of items){
+   const g=node('g',{transform:bubbleTransform(b)},group('bubble',b.id));
+   bubblePath(b,g);
+   const triangle=g.querySelector('[data-tail-style="triangle"]');
+   if(triangle)interiors.push(triangle);
+   if(items.length>1)interiors.push(g.lastChild);
+  }
+  for(const outline of interiors){
+   outline.setAttribute('stroke-width',8);
+   const fill=outline.cloneNode(false);
+   fill.removeAttribute('data-tail');
+   fill.removeAttribute('data-tail-style');
+   fill.setAttribute('stroke','none');
+   fill.setAttribute('pointer-events','none');
+   fill.setAttribute('transform',outline.parentNode.getAttribute('transform'));
+   art.append(fill);
   }
   for(const b of items)txt(bubbleMark(b.label),b.x,b.y,Math.max(9,Math.min(b.shape==='innerCry'?b.h*.44:25,25,(b.w-14)/(bubbleMark(b.label).length*.62))),group('bubble',b.id),{fill:'#14243a'});
  }
