@@ -75,8 +75,27 @@ header,.toolbar{padding:7px 9px}header nav{order:3;justify-content:center;width:
 button,select{font-size:13px;padding:6px 8px}#pageCount,.page-bar strong{display:none}.page-bar{justify-content:center}
 #tools{flex-wrap:nowrap;overflow:auto}#tools button{flex:none}.workspace aside{padding:12px}.workspace .paper{touch-action:none}
 }
+#libraryDialog{width:min(630px,95vw);max-height:88dvh;padding:20px;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:14px}
+#libraryDialog::backdrop{background:#040914cc}
+#libraryDialog h2{margin:0;font-size:18px}
+#libraryBody label{display:block;margin:14px 0}
+#libraryBody input:not([type=checkbox]),#libraryBody textarea{display:block;width:100%;padding:9px;margin-top:5px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+#libraryBody .masterRow{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding:12px 0;margin:0;flex-wrap:wrap}
+#libraryBody .masterRow>div:first-of-type{flex:1;min-width:120px}
+#libraryBody{overflow-wrap:anywhere}
+#libraryBody small,.linked{display:inline-block;color:var(--accent);margin:6px 8px 4px 0}
+#libraryBody small{display:block}
+.overridden{color:#ffd490;margin-right:10px}
+.libraryActions{margin:16px 0}
+#libraryBody label.masterRow{cursor:pointer}
+#libraryBody .portrait{width:70px;height:76px;object-fit:contain;background:#101726;border-radius:8px}
+.librarySubmit{position:sticky;bottom:0;width:100%;padding:10px}
+#libraryBody input[type=checkbox]{accent-color:var(--accent);width:18px;height:18px}
+#refRows .ref-head strong{overflow-wrap:anywhere}
+#refRows textarea{min-height:76px}
 </style>
-<header><h1>コマ割りスタジオ <small>v1.3</small></h1>
+<dialog id="libraryDialog" aria-labelledby="libraryTitle"><div class="row"><h2 id="libraryTitle"></h2><button id="closeLibrary" style="margin-left:auto">閉じる</button></div><div id="libraryBody"></div></dialog>
+<header><h1>コマ割りスタジオ <small>v1.4</small></h1>
 <nav class="row" aria-label="作業切替"><button id="editTab">編集</button><button id="refsTab">参考画像・指示</button><button id="outTab">書き出し</button></nav>
 <div class="row"><button id="config">ファイル・設定</button><button id="save">全ページをJSON保存</button></div></header>
 <dialog id="settings"><form method="dialog" style="float:right"><button>閉じる</button></form><h2>ファイル・設定</h2><button id="load">JSONを開く</button><input id="file" type="file" accept=".json,application/json" hidden></dialog>
@@ -105,8 +124,10 @@ button,select{font-size:13px;padding:6px 8px}#pageCount,.page-bar strong{display
 <h2>参考画像・漫画プロンプト</h2>
 <p>生成先には、コマ割りPNG → 下の参考画像（2枚目以降）の順に添付し、生成プロンプトを貼り付けます。書き出し・コピーは表示中のページのみです。このアプリからの自動送信はありません。</p>
 <div class="prompt-grid"><div class="prompt-box">
-<section><h3>1. 参考画像</h3><p>1枚目はコマ割りPNGに固定。キャラクターや背景などの画像を追加し、対応を入力します。</p>
-<input id="refFiles" type="file" multiple accept="image/png,image/jpeg,image/webp" hidden><button id="addRef">参考画像を追加</button><output id="refStatus" aria-live="polite"></output><div id="refRows"></div></section>
+<section><h3>1. 参考画像</h3><p>1枚目はコマ割りPNGに固定。人物は作品内で共有し、詳細は各ページで変更できます。</p>
+<div class="row"><button id="chooseCharacters" class="primary">キャラを選択</button><button id="manageCharacters">マスター管理</button></div>
+<p class="dim" id="libraryCount"></p>
+<input id="refFiles" type="file" multiple accept="image/png,image/jpeg,image/webp" hidden><button id="addRef">その他の画像を追加</button><output id="refStatus" aria-live="polite"></output><div id="refRows"></div></section>
 <section><h3>2. 全体指定</h3><label>画風・時代・舞台など<textarea id="overall" rows="4" placeholder="例：ラインアート、フラットカラー。西部開拓時代の荒野の町。"></textarea></label>
 <fieldset class="keyword-box"><legend>よく使うキーワード</legend>
 <p class="dim">チェックした文言を「全体指定」の末尾に追加します。自由入力の文は書き換えません。</p>
@@ -143,7 +164,7 @@ const defaultKeywords=()=>[
  ['mono','モノクロ漫画。色の表現は黒塗りのベタとスクリーントーンのみ。'],
  ['vertical','セリフは縦書き。']
 ].map(([id,text])=>({id,text,on:false}));
-const fresh=()=>({version:4,includeSketch:false,canvasW:1600,canvasH:2240,panels:[],bubbles:[],refs:[],overall:'',keywords:defaultKeywords(),template:null});
+const fresh=()=>({version:5,includeSketch:false,canvasW:1600,canvasH:2240,panels:[],bubbles:[],refs:[],overall:'',keywords:defaultKeywords(),template:null});
 let doc=fresh(), selected=null, mode='select', draft=[], drag=null, before=[], after=[], status='', shape='oval', panelEdit='size', insertAfter=null;
 let sceneFields=new Map(), geometryOpen=false, canvasNotice='', nudgeMode='move';
 let nudgeReadout=null;
@@ -202,19 +223,248 @@ function renderImage(p,g,frame){
  node('image',{href:p.sketch.asset.data,...frame,
   opacity:p.sketch.alpha/100,'clip-path':'url(#'+id+')','pointer-events':'none'},g);
 }
-function pack(){
+// 参考画像は保存時に原本を集約。下絵の images とは別に管理する。
+let characters=[],masterPast=[],masterFuture=[];
+const retired=new Map();
+const isCharacter=r=>r.kind==='character';
+function resolveRef(r){
+ if(!isCharacter(r))return r;
+ const c=characters.find(c=>c.id===r.characterId);
+ const detail=r.detailOverride??c.defaultDetail;
+ return {name:c.fileName,data:c.data,role:c.name+(detail.trim()?'　'+detail:''),detail,c};
+}
+function packReferences(docs,masters){
+ const originals=new Map();
+ function assetId(data,name){
+  if(!originals.has(data))originals.set(data,{id:'img'+(originals.size+1),name,data});
+  return originals.get(data).id;
+ }
+ const entries=masters.map(({id,name,defaultDetail,fileName,data})=>({
+  id,name,defaultDetail,fileName,assetId:assetId(data,fileName)
+ }));
+ for(const d of docs)d.refs=d.refs.map(r=>isCharacter(r)?{...r}:
+  {kind:'local',assetId:assetId(r.data,r.name),name:r.name,role:r.role});
+ return {characters:entries,refAssets:[...originals.values()]};
+}
+function readMasters(input){
+ const assets=new Map(),masters=new Map();
+ if(!Array.isArray(input.refAssets)||!Array.isArray(input.characters))throw Error();
+ for(const a of input.refAssets){
+  if(!a||!a.id||typeof a.id!=='string'||assets.has(a.id)||typeof a.name!=='string'||!validRefData(a.data))throw Error();
+  assets.set(a.id,a);
+ }
+ for(const c of input.characters){
+  const asset=assets.get(c.assetId);
+  if(!asset||!c.id||typeof c.id!=='string'||masters.has(c.id)||typeof c.name!=='string'||!c.name.trim()||
+     typeof c.defaultDetail!=='string'||typeof (c.fileName??asset.name)!=='string')throw Error();
+  masters.set(c.id,{id:c.id,name:c.name,defaultDetail:c.defaultDetail,fileName:c.fileName??asset.name,data:asset.data});
+ }
+ return {assets,masters};
+}
+const validRefData=data=>typeof data==='string'&&data.length<=4200000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(data);
+function readPageRefs(refs,library){
+ if(!Array.isArray(refs)||refs.length>12)throw Error();
+ const used=new Set();
+ return refs.map(r=>{
+  if(library&&isCharacter(r)){
+   if(!library.masters.has(r.characterId)||used.has(r.characterId)||
+     (r.detailOverride!==undefined&&typeof r.detailOverride!=='string'))throw Error();
+   used.add(r.characterId);
+   const item={kind:'character',characterId:r.characterId};
+   if(r.detailOverride!==undefined)item.detailOverride=r.detailOverride;
+   return item;
+  }
+  if(library&&r.kind!=='local')throw Error();
+  const data=library?library.assets.get(r.assetId)?.data:r.data;
+  if(typeof r.name!=='string'||typeof r.role!=='string'||!validRefData(data))throw Error();
+  return {name:r.name,role:r.role,data};
+ });
+}
+function usage(id){
+ const linked=[],custom=[];
+ pages.forEach((p,i)=>{
+  const r=(i===currentPage?doc:p.doc).refs.find(r=>r.characterId===id);
+  if(r)(r.detailOverride===undefined?linked:custom).push(i+1);
+ });
+ return {linked,custom,all:[...linked,...custom].sort((a,b)=>a-b)};
+}
+function setMasters(next,history=null){
+ for(const old of characters)if(!next.some(c=>c.id===old.id)){
+  if(usage(old.id).all.length){alert('使用中の人物は削除できません。先にページから外してください。');return false}
+  retired.set(old.id,old);
+ }
+ if(!fitsProject(pack(next))){alert('JSONの容量上限（128 MiB）を超えるため変更できません。');return false}
+ if(history)history.pop();
+ else masterFuture=[];
+ const stack=history===masterPast?masterFuture:masterPast;
+ stack.push(characters);if(stack.length>40)stack.shift();
+ characters=next;
+ return true;
+}
+const fitsProject=project=>new Blob([JSON.stringify(project)]).size<=MAX_PROJECT_BYTES;
+function restoreMissing(d){
+ const lost=d.refs.filter(isCharacter).map(r=>r.characterId).filter(id=>!characters.some(c=>c.id===id));
+ if(!lost.length)return true;
+ const list=lost.map(id=>retired.get(id));
+ return confirm('削除済みのマスターも復元しますか？\n'+list.map(c=>c.name).join('、'))&&setMasters([...characters,...list]);
+}
+const libraryDialog=$('libraryDialog');
+function thumb(parent,src){
+ const img=make('img',parent);if(src)img.src=src;img.alt='';img.className='portrait';return img;
+}
+function libraryScreen(title){
+ const el=$('libraryBody');el.replaceChildren();
+ $('libraryTitle').textContent=title;
+ if(!libraryDialog.open)libraryDialog.showModal();
+ libraryDialog.scrollTop=0;return el;
+}
+function showLibrary(selecting=false){
+ const el=libraryScreen(selecting?'キャラを選択 ・ '+(currentPage+1)+'ページ':'マスター管理 ・ 作品全体');
+ make('p',el,selecting?'使う人物にチェックを入れてください。':'未使用の人物も画像とともにJSONに保存されます。');
+ const actions=make('div',el);actions.className='row libraryActions';
+ button(actions,'＋ 新規登録',()=>editMaster(null,null,selecting),'primary');
+ if(!selecting)for(const [name,stack] of [['登録・変更を取り消す',masterPast],['やり直す',masterFuture]]){
+  button(actions,name,()=>{if(setMasters(stack.at(-1),stack)){render();showLibrary()}}).disabled=!stack.length;
+ }
+ const list=make('div',el),picks=[];
+ if(!characters.length)make('p',list,'最初の人物を登録すると、ほかのページでも同じ画像を選べます。');
+ for(const c of characters){
+  const row=make(selecting?'label':'div',list);row.className='masterRow';
+  const added=doc.refs.some(r=>r.characterId===c.id);
+  if(selecting){
+   const input=make('input',row);input.type='checkbox';input.checked=input.disabled=added;
+   if(!added)picks.push({id:c.id,input});
+  }
+  thumb(row,c.data);
+  const body=make('div',row),used=usage(c.id).all;
+  make('strong',body,c.name);make('p',body,c.defaultDetail||'詳細なし');
+  make('small',body,(selecting&&added?'追加済み ・ ':'')+(used.length?'使用ページ '+used.join('、'):'未使用'));
+  if(!selecting){
+   const buttons=make('div',row);buttons.className='row';
+   button(buttons,'編集',()=>editMaster(c));
+   button(buttons,'削除',()=>{
+    if(confirm(c.name+' を作品から削除しますか？')&&setMasters(characters.filter(v=>v!==c))){render();showLibrary()}
+   },'warn').disabled=!!used.length;
+  }
+ }
+ if(!selecting)return;
+ const submit=button(el,'このページに追加',()=>{
+  const added=picks.filter(p=>p.input.checked).map(p=>({kind:'character',characterId:p.id}));
+  if(!added.length||doc.refs.length+added.length>12)return;
+  if(!fitsProject(pack(characters,doc.refs.concat(added))))return alert('JSONの容量上限を超えます。');
+  libraryDialog.close();apply(()=>doc.refs.push(...added));
+  $('refStatus').textContent=added.length+'人を追加しました。';
+ },'primary librarySubmit');
+ function count(){
+  const n=picks.filter(p=>p.input.checked).length,remaining=12-doc.refs.length;
+  submit.textContent=n>remaining?'残り'+remaining+'枚まで選択できます':'このページに追加（'+n+'人）';
+  submit.disabled=!n||n>remaining;
+ }
+ list.onchange=count;count();
+}
+// 旧作品の用途欄は名前を含む場合がある。変換する行と出力文を確認してから確定。
+function editMaster(original,source=null,selecting=false){
+ const el=libraryScreen(original?'マスターを編集':source?'参考画像から登録':'キャラクターを登録');
+ const start=original||source;
+ const name=document.createElement('input');name.value=original?.name??'';name.maxLength=80;
+ field(el,'キャラクター名（必須）',name);
+ const detail=document.createElement('textarea');detail.rows=3;detail.value=original?.defaultDetail??source?.role??'';
+ field(el,'基本の詳細',detail);
+ const image=thumb(el,start?.data||'');image.hidden=!start;
+ const file=document.createElement('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';
+ if(!source)field(el,original?'画像を差し替え（任意）':'画像（3 MB以内）',file);
+ let url;
+ file.onchange=()=>{
+  if(url)URL.revokeObjectURL(url);
+  url=file.files[0]?URL.createObjectURL(file.files[0]):null;
+  image.hidden=!url&&!start;image.src=url||start?.data||'';
+ };
+ libraryDialog.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url)},{once:true});
+ if(original){
+  const u=usage(original.id);
+  make('p',el,'基本の詳細の反映先：'+(u.linked.join('、')||'なし')+' ／ 個別設定を維持：'+(u.custom.join('、')||'なし'));
+  make('p',el,'名前と画像は使用中の全ページに反映します。話者やセリフの文章は変更しません。');
+ }
+ const choices=[];
+ if(source){
+  stashPage();
+  make('p',el,'同じ画像のうち、人物に切り替える行を選択してください。各ページ1件まで。');
+  pages.forEach(({doc:d},index)=>d.refs.forEach((r,i)=>{
+   if(r.data!==source.data)return;
+   const row=make('label',el),input=make('input',row);input.type='checkbox';input.checked=r===source;
+   row.append(' '+(index+1)+'ページ ・ '+(i+2)+'枚目　'+(r.role||'説明なし'));
+   choices.push({index,i,input,r,preview:make('small',row)});
+  }));
+  function update(){
+   for(const item of choices){
+    const text=item.r===source?detail.value:item.r.role;
+    item.preview.textContent=' → '+name.value+'　'+text+(text===detail.value?'（連動）':'（個別）');
+   }
+  }
+  name.oninput=detail.oninput=update;update();
+ }
+ const bar=make('div',el);bar.className='row libraryActions';
+ button(bar,'戻る',()=>source?libraryDialog.close():showLibrary(selecting));
+ const submit=button(bar,original?'変更を反映':'登録する',async()=>{
+  const title=name.value.trim(),f=file.files[0],epoch=pageEpoch,target=doc;
+  if(!title)return alert('キャラクター名を入力してください。');
+  if(!f&&!start)return alert('画像を選択してください。');
+  const picks=choices.filter(v=>v.input.checked);
+  if(new Set(picks.map(v=>v.index)).size!==picks.length)return alert('同じページでは1件だけ選択してください。');
+  submit.disabled=true;
+  let data=start?.data,fileName=original?.fileName??source?.name;
+  if(f){
+   try{
+    if(f.size>3000000||!['image/png','image/jpeg','image/webp'].includes(f.type))throw Error();
+    await checkReference(f);data=(await readRef(f)).data;fileName=f.name;
+   }catch{submit.disabled=false;return alert('読み込めません。3 MB以内のPNG・JPEG・WebPを選んでください。')}
+  }
+  submit.disabled=false;
+  if(!libraryDialog.open||!el.contains(submit)||epoch!==pageEpoch||doc!==target)return;
+  const c={id:original?.id??uid(),name:title,defaultDetail:detail.value,data,fileName};
+  if(!setMasters(original?characters.map(v=>v===original?c:v):[...characters,c]))return;
+  for(const {index,i,r} of picks){
+   const page=pages[index],old=clone(page.doc);
+   const ref={kind:'character',characterId:c.id};
+   if(r!==source&&r.role!==c.defaultDetail)ref.detailOverride=r.role;
+   page.doc.refs[i]=ref;
+   if(index===currentPage)saveStep(old);
+   else{page.before.push(old);if(page.before.length>80)page.before.shift();page.after=[]}
+  }
+  render();
+  if(source)libraryDialog.close();else showLibrary(selecting);
+ },'primary');
+ name.focus();
+}
+function characterDetail(row,r,resolved){
+ const label=make('strong',row),reset=button(row,'マスターに戻す',()=>{
+  if(confirm('このページの個別設定を破棄して基本の詳細に戻しますか？'))apply(()=>delete r.detailOverride);
+ });
+ function state(){
+  reset.hidden=r.detailOverride===undefined;
+  label.textContent=reset.hidden?'マスター連動':'個別設定';
+  label.className=reset.hidden?'linked':'overridden';
+ }
+ state();
+ editorField(row,'このページの詳細',resolved.detail,v=>{r.detailOverride=v;state()});
+}
+$('chooseCharacters').onclick=()=>showLibrary(true);
+$('manageCharacters').onclick=()=>showLibrary();
+$('closeLibrary').onclick=()=>libraryDialog.close();
+
+function pack(masters=characters,currentRefs=doc.refs){
  stashPage();
  const assets=new Map();
- const docs=pages.map(({doc:d})=>({...d,panels:d.panels.map(p=>{
+ const docs=pages.map(({doc:d},i)=>({...d,refs:i===currentPage?currentRefs:d.refs,panels:d.panels.map(p=>{
   if(!p.sketch)return p;
   const {asset,...settings}=p.sketch;
   assets.set(asset.id,asset);
   return {...p,sketch:{...settings,assetId:asset.id}};
  })}));
- return {version:5,currentPage,pages:docs,images:[...assets.values()]};
+ return {version:6,currentPage,pages:docs,images:[...assets.values()],...packReferences(docs,masters)};
 }
 function unpack(input){
- if(input?.version!==5)return;
+ if(![5,6].includes(input?.version)||!Array.isArray(input.pages))return;
  if(!Array.isArray(input.images)||!Array.isArray(input.pages))throw Error();
  const map=new Map();
  for(const a of input.images){
@@ -222,7 +472,7 @@ function unpack(input){
   map.set(a.id,a);
  }
  for(const d of input.pages){
-  if(d.version!==4)throw Error();
+  if(d.version!==input.version-1)throw Error();
   for(const p of d.panels)if(p.sketch){
    const s=p.sketch;
    if(!map.has(s.assetId)||!['cover','contain'].includes(s.fit)||typeof s.visible!=='boolean'||!inRange(s.alpha,100)||!inRange(s.zoom,5)||s.zoom<.1||![s.u,s.v].every(n=>Number.isFinite(n)&&Math.abs(n)<=5))throw Error();
@@ -238,7 +488,9 @@ async function checkReference(blob){
  }finally{bitmap.close()}
 }
 async function checkImages(next){
- for(const d of next.pages)for(const ref of d.refs)await checkReference(await fetchImageBlob(ref.data));
+ const originals=new Set(next.characters.map(c=>c.data));
+ for(const d of next.pages)for(const r of d.refs)if(!isCharacter(r))originals.add(r.data);
+ for(const data of originals)await checkReference(await fetchImageBlob(data));
  const seen=new Set();
  for(const d of next.pages)for(const p of d.panels)if(p.sketch&&!seen.has(p.sketch.asset)){
   const a=p.sketch.asset;
@@ -409,11 +661,14 @@ function projectData(){
 }
 function validateProject(input){
  unpack(input);
- if(!([3,4,5].includes(input?.version)&&Array.isArray(input.pages)))return {currentPage:0,pages:[validate(input)]};
+ if(!([3,4,5,6].includes(input?.version)&&Array.isArray(input.pages)))return {currentPage:0,characters:[],pages:[validate(input)]};
  if(!Array.isArray(input.pages)||input.pages.length<1||input.pages.length>MAX_PAGES||!Number.isInteger(input.currentPage)||input.currentPage<0||input.currentPage>=input.pages.length)throw Error();
- return {currentPage:input.currentPage,pages:input.pages.map(d=>validate(d,input.version===5))};
+ const library=input.version===6?readMasters(input):null;
+ return {currentPage:input.currentPage,characters:library?[...library.masters.values()]:[],
+  pages:input.pages.map(d=>validate(d,input.version>=5,library))};
 }
 function installProject(next){
+ libraryDialog.close();characters=next.characters;masterPast=[];masterFuture=[];retired.clear();
  pages=next.pages.map(doc=>({doc,before:[],after:[]}));
  currentPage=next.currentPage;({doc,before,after}=pages[currentPage]);resetPageView();
  status='プロジェクトを開きました。';render();
@@ -571,7 +826,7 @@ function commitEdit(old){
  saveStep(old);
 }
 function apply(fn){const old=clone(doc);if(status.startsWith('連結を保てません')||status.startsWith('しっぽを'))status='';fn();commitEdit(old);render()}
-function undo(back){const from=back?before:after,to=back?after:before;if(drag||!from.length)return;canvasNotice='';to.push(clone(doc));doc=from.pop();selected=null;mode='select';draft=[];render()}
+function undo(back){const from=back?before:after,to=back?after:before;if(drag||!from.length||!restoreMissing(from.at(-1)))return;canvasNotice='';to.push(clone(doc));doc=from.pop();selected=null;mode='select';draft=[];render()}
 function controlMode(m){mode=m;draft=[];insertAfter=null;status='';render()}
 function group(kind,id){return node('g',{'data-kind':kind,'data-id':id})}
 
@@ -1222,7 +1477,7 @@ paper.addEventListener('pointerup',e=>finish(e,false));paper.addEventListener('p
 $('select').onclick=()=>controlMode('select');$('poly').onclick=()=>controlMode('poly');$('bubble').onclick=()=>controlMode('bubble');
 $('rect').onclick=()=>{const j=doc.panels.length%9,x=32+(j%3)*250,y=42+Math.floor(j/3)*340;addPanel([[x,y],[x+226,y],[x+226,y+300],[x,y+300]].map(([a,b])=>[a*pageW()/BASE_W,b*pageH()/BASE_H]))};
 $('cancel').onclick=()=>controlMode('select');$('closePoly').onclick=closePoly;$('undo').onclick=()=>undo(true);$('redo').onclick=()=>undo(false);
-window.addEventListener('keydown',e=>{if($('templatesDialog').open||$('settings').open||tab!=='edit'||e.isComposing)return;if(e.target.matches('input,select,textarea,[contenteditable=true]'))return;
+window.addEventListener('keydown',e=>{if(libraryDialog.open||$('templatesDialog').open||$('settings').open||tab!=='edit'||e.isComposing)return;if(e.target.matches('input,select,textarea,[contenteditable=true]'))return;
  if(Object.hasOwn(arrows,e.key)&&!e.ctrlKey&&!e.metaKey&&(e.target===paper||e.target===document.body||e.target.closest?.('.nudge-box'))){
   if(nudgePanel(e.key,e.shiftKey,e.altKey?10:1))e.preventDefault();
   return;
@@ -1235,14 +1490,14 @@ $('save').onclick=()=>{
  if(drag)return notice('ドラッグを終えてから保存してください。');
  const blob=new Blob([JSON.stringify(projectData())],{type:'application/json'});
  if(blob.size>MAX_PROJECT_BYTES){status='JSONが128 MBを超えています。下絵や参考画像を減らしてから保存してください。';render();return}
- download(blob,'komawari-project.json');$('hint').textContent='保存したJSONはv1.3以降で開いてください。';
+ download(blob,'komawari-project.json');$('hint').textContent='未使用の人物も含めて保存しました。JSONはv1.4以降で開いてください。';
 };
 $('canvasForm').onsubmit=e=>{e.preventDefault();changeCanvas($('canvasW').valueAsNumber,$('canvasH').valueAsNumber)};
 $('portrait').onclick=()=>changeCanvas(1600,2240);
 $('landscape').onclick=()=>changeCanvas(2240,1600);
 const inRange=(v,max)=>Number.isFinite(v)&&v>=0&&v<=max;
-function validate(d,allowImages=false){
- if(![1,2,3,4].includes(d?.version)||!Array.isArray(d.panels)||!Array.isArray(d.bubbles)||d.panels.length>200||d.bubbles.length>500)throw Error();
+function validate(d,allowImages=false,library=null){
+ if(!(library?d?.version===5:[1,2,3,4].includes(d?.version))||!Array.isArray(d.panels)||!Array.isArray(d.bubbles)||d.panels.length>200||d.bubbles.length>500)throw Error();
  const canvasW=d.canvasW===undefined?1600:d.canvasW,canvasH=d.canvasH===undefined?2240:d.canvasH;
  if(!validSize(canvasW)||!validSize(canvasH))throw Error();
  const W=canvasW/2,H=canvasH/2,eps=1e-7;
@@ -1251,8 +1506,7 @@ function validate(d,allowImages=false){
  const panelIds=new Set(ids);
  for(const b of d.bubbles){if(!b||typeof b.id!=='string'||ids.has(b.id)||!panelIds.has(b.panel)||!labelOk(b.label)||(d.version>=2&&!/^[A-Z]$/.test(b.label))||!Object.hasOwn(shapes,b.shape)||!inRange(b.x,W)||!inRange(b.y,H)||!inRange(b.w,W)||!inRange(b.h,H)||b.w<40||b.h<32||b.x+eps<b.w/2||W-b.x+eps<b.w/2||b.y+eps<b.h/2||H-b.y-24+eps<b.h/2)throw Error();const key=JSON.stringify([b.panel,b.label.toUpperCase()]);if(scopes.has(key))throw Error();scopes.add(key);ids.add(b.id)}
  for(const x of [...d.panels,...d.bubbles])x.label=x.label.toUpperCase();
- const refs=d.version>=2?d.refs:[];
- if(!Array.isArray(refs)||refs.length>12||refs.some(r=>!r||typeof r.name!=='string'||typeof r.role!=='string'||typeof r.data!=='string'||r.data.length>4200000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(r.data)))throw Error();
+ const refs=readPageRefs(d.version>=2?d.refs:[],library);
  const usedByPanel=new Map(d.panels.map(p=>[p.id,new Set()]));
  for(const b of d.bubbles)if(/^[A-Z]$/.test(b.label))usedByPanel.get(b.panel).add(b.label)
  for(const b of d.bubbles){const a=bubbleMark(b.label),used=usedByPanel.get(b.panel);b.label=/^[A-Z]$/.test(b.label)?b.label:/^[A-Z]$/.test(a)&&!used.has(a)?a:bubbleNext(used);used.add(b.label)}
@@ -1270,7 +1524,7 @@ function validate(d,allowImages=false){
   if(b.chain!==undefined&&(typeof b.chain!=='string'||!b.chain))throw Error();
   if(b.intensity!==undefined&&!['standard','strong'].includes(b.intensity))throw Error();
  }
- const page={version:4,includeSketch:allowImages&&d.includeSketch===true,canvasW,canvasH,panels:d.panels.map(p=>({id:p.id,label:p.label,pts:p.pts,badgePos:p.badgePos,sketch:allowImages?p.sketch:undefined,scene:asText(p.scene),border:Number.isInteger(p.border)&&p.border>=0&&p.border<=MAX_BORDER?p.border:DEFAULT_BORDER})),bubbles:d.bubbles.map(b=>({id:b.id,panel:b.panel,label:bubbleMark(b.label),shape:b.shape,pose:b.pose,chain:b.chain,rank:b.rank,intensity:b.intensity??"standard",tail:b.shape==="innerCry"?"none":Object.hasOwn(tails,b.tail)?b.tail:'sw',tailStyle:tailStyleOf(b),angle:Number.isInteger(b.angle)&&b.angle>=-180&&b.angle<=180?b.angle:0,x:b.x,y:b.y,w:b.w,h:b.h,speaker:asText(b.speaker),dialogue:asText(b.dialogue)})),refs:refs.map(r=>({name:r.name,role:r.role,data:r.data})),overall:asText(d.overall),keywords:keywords.map(({id,text,on})=>({id,text:text.trim(),on})),template:typeof d.template==='string'?d.template:null};
+ const page={version:5,includeSketch:allowImages&&d.includeSketch===true,canvasW,canvasH,panels:d.panels.map(p=>({id:p.id,label:p.label,pts:p.pts,badgePos:p.badgePos,sketch:allowImages?p.sketch:undefined,scene:asText(p.scene),border:Number.isInteger(p.border)&&p.border>=0&&p.border<=MAX_BORDER?p.border:DEFAULT_BORDER})),bubbles:d.bubbles.map(b=>({id:b.id,panel:b.panel,label:bubbleMark(b.label),shape:b.shape,pose:b.pose,chain:b.chain,rank:b.rank,intensity:b.intensity??"standard",tail:b.shape==="innerCry"?"none":Object.hasOwn(tails,b.tail)?b.tail:'sw',tailStyle:tailStyleOf(b),angle:Number.isInteger(b.angle)&&b.angle>=-180&&b.angle<=180?b.angle:0,x:b.x,y:b.y,w:b.w,h:b.h,speaker:asText(b.speaker),dialogue:asText(b.dialogue)})),refs,overall:asText(d.overall),keywords:keywords.map(({id,text,on})=>({id,text:text.trim(),on})),template:typeof d.template==='string'?d.template:null};
  for(const items of batches(page.bubbles)){
   const first=items[0];
   if(!first.chain){if(!validPose(first,items,W,H))throw Error();continue}
@@ -1316,7 +1570,7 @@ A〜Zは吹き出しを識別する記号です。「A（話者名）：セリ�
 function promptText(d=doc){
  const guide=d.template??DEFAULT_GUIDE;
  const parts=[d.bubbles.some(b=>b.chain)?guide.replace('複数の吹き出しをまとめたり','連結指定のない吹き出しをまとめたり'):guide,'【参考画像の対応】\n参考画像1枚目：コマ割り・吹き出し配置。'];
- for(const [i,r] of d.refs.entries())parts[1]+='\n参考画像'+(i+2)+'枚目：'+(r.role.trim()||'（対応未入力）');
+ for(const [i,r] of d.refs.entries())parts[1]+='\n参考画像'+(i+2)+'枚目：'+(resolveRef(r).role.trim()||'（対応未入力）');
  const own=d.overall.trim(), existing=new Set(own.split(/\r?\n/).map(line=>line.trim()));
  const chosen=(d.keywords??[]).filter(k=>k.on&&!existing.has(k.text)).map(k=>k.text);
  parts.push('【全体指定】\n'+([own,...chosen].filter(Boolean).join('\n')||'（指定なし）'));
@@ -1419,18 +1673,25 @@ $('keywordCancel').onclick=()=>{keywordEditor(null);$('keywordStatus').textConte
 function renderPrompt(){
  renderKeywords();
  const rr=$('refRows'), sr=$('sceneRows');
+ $('libraryCount').textContent='登録 '+characters.length+'人 ・ このページ '+doc.refs.length+'/12枚。未使用の人物もJSONに含まれます。';
  rr.replaceChildren();sr.replaceChildren();$('overall').value=doc.overall;$('guideTemplate').value=doc.template??DEFAULT_GUIDE;
  if(!doc.refs.length)make('p',rr,'参考画像はまだありません。');
  for(const [i,r] of doc.refs.entries()){
   const row=make('div',rr);row.className='ref-row';const head=make('div',row);head.className='ref-head';
-  const img=make('img',head);img.src=r.data;img.alt='';make('strong',head,(i+2)+'枚目 · '+r.name);
-  editorField(row,'画像の用途・対応',r.role,v=>r.role=v,false).placeholder='例：[魔女]の外見・衣装';
+  const resolved=resolveRef(r);
+  const img=make('img',head);img.src=resolved.data;img.alt='';make('strong',head,(i+2)+'枚目 · '+(resolved.c?.name??resolved.name));
+  if(isCharacter(r))characterDetail(row,r,resolved);
+  else editorField(row,'画像の用途・対応',r.role,v=>r.role=v,false).placeholder='例：[魔女]の外見・衣装';
   const bar=make('div',row);bar.className='row';
   const move=(j)=>apply(()=>{[doc.refs[i],doc.refs[j]]=[doc.refs[j],doc.refs[i]]});
   button(bar,'↑ 上へ',()=>move(i-1)).disabled=i===0;
   button(bar,'↓ 下へ',()=>move(i+1)).disabled=i===doc.refs.length-1;
-  button(bar,'この画像を保存',async()=>{const resp=await fetchImageBlob(r.data);download(resp,String(i+2).padStart(2,'0')+'-'+r.name)});
-  button(bar,'外す',()=>apply(()=>doc.refs.splice(i,1)),'warn');
+  button(bar,'この画像を保存',async()=>{const resp=await fetchImageBlob(resolved.data);download(resp,String(i+2).padStart(2,'0')+'-'+resolved.name)});
+  if(!isCharacter(r))button(bar,'マスターに登録',()=>editMaster(null,r));
+  button(bar,'外す',()=>{
+   if(r.detailOverride!==undefined&&!confirm('個別設定も削除してこのページから外しますか？'))return;
+   apply(()=>doc.refs.splice(i,1));
+  },'warn');
  }
  if(!doc.panels.length)make('p',sr,'紙面にコマを作ると、各コマの編集ボタンがここに並びます。');
  for(const p of orderedPanels(doc)){
@@ -1480,9 +1741,9 @@ $('refFiles').onchange=async e=>{
    result.textContent='編集中の状態が変わったため、参考画像の追加を中止しました。';
    return;
   }
+  refs.splice(Math.max(0,12-doc.refs.length));
   if(refs.length){
-   const check=pack();
-   check.pages[currentPage].refs=doc.refs.concat(refs);
+   const check=pack(characters,doc.refs.concat(refs));
    if(new Blob([JSON.stringify(check)]).size>MAX_PROJECT_BYTES){
     result.textContent='保存容量の上限（128 MiB）を超えるため、追加を中止しました。';
     return;

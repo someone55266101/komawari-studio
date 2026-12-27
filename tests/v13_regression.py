@@ -20,7 +20,7 @@ def check(page):
     errors = []
     page.on("pageerror", lambda err: errors.append(err))
     page.set_default_timeout(4000)
-    with ZipFile("komawari-studio-v1.3-release.zip") as archive:
+    with ZipFile("komawari-studio-v1.4-release.zip") as archive:
         source = archive.read("komawari-studio.html").decode()
     ev = page.evaluate
 
@@ -95,7 +95,7 @@ def check(page):
     load(good)
     assert ev("doc.refs.length===3")
     assert ev("doc.refs[0].role==='人物資料'")
-    good["pages"][1]["refs"][0]["data"] = "data:image/png;base64," + base64.b64encode(broken["buffer"]).decode()
+    good["refAssets"][0]["data"] = "data:image/png;base64," + base64.b64encode(broken["buffer"]).decode()
     page.click("#rect")
     load(good)
     assert "開けません" in page.inner_text("#hint")
