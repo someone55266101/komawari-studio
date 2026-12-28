@@ -6,9 +6,7 @@ HTMLファイル1つで動きます。インストール・ログイン・APIキ
 
 ## はじめかた
 
-このブランチの **v1.4** を試すには、リポジトリ内の `komawari-studio/komawari-studio.html` を保存して手順2に進んでください。
-
-1. [公開版 v1.3 の配布用ZIP](https://github.com/someone55266101/komawari-studio/releases/download/v1.3/komawari-studio-v1.3-release.zip)をダウンロードして展開します。リポジトリから入手する場合は、`komawari-studio/komawari-studio.html` を保存します。
+1. **v1.4** を使うには、[komawari-studio.html](komawari-studio/komawari-studio.html) をGitHubの「Download raw file」で保存します。公開済みの [v1.3 の配布用ZIP](https://github.com/someone55266101/komawari-studio/releases/download/v1.3/komawari-studio-v1.3-release.zip) を使う場合は、ダウンロードして展開します。
 2. 保存した `komawari-studio.html` を Chrome や Edge で開きます。
 3. 「テンプレートから始める」で見本を選ぶか、四角形や多角形のコマを追加します。
 
