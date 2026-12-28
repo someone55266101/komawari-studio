@@ -134,7 +134,7 @@ def check(page):
 
 
 if __name__ == "__main__":
-    with ZipFile("komawari-studio-v1.3-release.zip") as archive:
+    with ZipFile("komawari-studio-v1.4-release.zip") as archive:
         for name in ("komawari-studio.html", "操作説明.txt"):
             assert archive.read(name) == Path("komawari-studio", name).read_bytes()
     with sync_playwright() as driver:
